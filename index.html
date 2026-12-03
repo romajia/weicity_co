@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#FBF8F1" />
+  <title>WEiCiTY_CO虛擬辦公室 | WEiCiTY_CO Studio Virtual Office</title>
+
+  <!-- 零依賴原生 CSS 載入進度畫面（確保 CDN 載入前絕不白屏） -->
+  <style>
+    :root {
+      --cream-bg: #FBF8F1;
+      --cream-card: #FFFDF8;
+      --cream-border: #E8DFCE;
+      --wood-primary: #9B7453;
+      --wood-dark: #5C4636;
+      --sage-accent: #6E927B;
+      --text-main: #3D332B;
+      --text-sub: #7D6E61;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--cream-bg);
+      color: var(--text-main);
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #boot-loader {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: radial-gradient(circle at 20% 20%, #FFFDF9 0%, #F7F0E3 55%, #EFE4D2 100%);
+      transition: opacity 0.55s ease, visibility 0.55s ease;
+    }
+
+    #boot-loader.hidden-loader {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .boot-card {
+      width: 100%;
+      max-width: 390px;
+      background: rgba(255, 253, 248, 0.92);
+      border: 1px solid var(--cream-border);
+      border-radius: 28px;
+      padding: 32px 28px 28px;
+      box-shadow: 0 20px 50px rgba(92, 70, 54, 0.10), 0 4px 12px rgba(92, 70, 54, 0.05);
+      text-align: center;
+    }
+
+    .boot-logo-wrap {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 16px;
+      border-radius: 22px;
+      background: linear-gradient(145deg, #FFFDF9, #EFE5D4);
+      border: 2px solid #E5D7C0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 20px rgba(155, 116, 83, 0.14);
+      animation: bootFloat 2.4s ease-in-out infinite;
+    }
+
+    @keyframes bootFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .boot-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #F3EAD9;
+      color: var(--wood-primary);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      margin-bottom: 8px;
+    }
+
+    .boot-title {
+      margin: 0 0 4px;
+      font-size: 21px;
+      font-weight: 800;
+      color: var(--wood-dark);
+      letter-spacing: 0.02em;
+    }
+
+    .boot-subtitle {
+      margin: 0 0 22px;
+      font-size: 12px;
+      color: var(--text-sub);
+      letter-spacing: 0.04em;
+    }
+
+    .boot-progress-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: #EDE4D4;
+      overflow: hidden;
+      margin-bottom: 10px;
+      box-shadow: inset 0 1px 3px rgba(92, 70, 54, 0.08);
+    }
+
+    .boot-progress-bar {
+      width: 12%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #B68D6A, #8FAF9B);
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .boot-status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+
+    .boot-tips {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px dashed #E7DCC9;
+      font-size: 11.5px;
+      color: #8E7F72;
+      line-height: 1.5;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #FBF8F1;
+      touch-action: none;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+  </style>
+
+  <!-- ES Module Importmap：零打包載入 Three.js 0.170.0 與 Firebase 10.14.1 -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js",
+        "firebase/database": "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js"
+      }
+    }
+  </script>
+
+  <!-- Tailwind CSS CDN 與自訂奶油文創主題 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: {
+              50: '#FFFDF9',
+              100: '#FBF8F1',
+              200: '#F3ECE0',
+              300: '#E8DFCE',
+              400: '#D4C5AE',
+            },
+            wood: {
+              400: '#B68D6A',
+              500: '#9B7453',
+              600: '#7D5C40',
+              700: '#5C4636',
+              800: '#3D332B',
+            },
+            sage: {
+              400: '#8FAF9B',
+              500: '#6E927B',
+              600: '#537660',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body class="bg-cream-100 text-wood-800 antialiased overflow-hidden">
+
+  <!-- 開場零依賴進度畫面 -->
+  <div id="boot-loader" role="status" aria-live="polite">
+    <div class="boot-card">
+      <div class="boot-logo-wrap" aria-hidden="true">
+        <svg width="38" height="38" viewBox="0 0 40 40" fill="none">
+          <rect x="6" y="13" width="28" height="20" rx="5" fill="#F3E7D4" stroke="#9B7453" stroke-width="2.2"/>
+          <path d="M12 13V10C12 7.8 13.8 6 16 6H24C26.2 6 28 7.8 28 10V13" stroke="#6E927B" stroke-width="2.2" stroke-linecap="round"/>
+          <rect x="11" y="19" width="7" height="7" rx="2" fill="#8FAF9B"/>
+          <rect x="22" y="19" width="7" height="7" rx="2" fill="#D5A67A"/>
+          <path d="M4 33H36" stroke="#7D5C40" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="boot-badge">WEiCiTY_CO STUDIO</div>
+      <h1 class="boot-title">WEiCiTY_CO 虛擬辦公室</h1>
+      <p class="boot-subtitle">WEiCiTY_CO Studio Virtual Office</p>
+      <div class="boot-progress-track">
+        <div id="boot-progress-bar" class="boot-progress-bar"></div>
+      </div>
+      <div class="boot-status-row">
+        <span id="boot-status-text">正在佈置奶油木質辦公空間...</span>
+        <span id="boot-percent">12%</span>
+      </div>
+      <div class="boot-tips">
+        免下載免安裝・支援點擊地板尋路與桌機 WASD 操作<br />
+        左鍵點地板走動・點椅子入座・右鍵拖曳旋轉視角
+      </div>
+    </div>
+  </div>
+
+  <!-- 3D 畫布與角色頭頂標籤投影層 -->
+  <div id="canvas-container"></div>
+  <div id="nameplate-layer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+  <!-- 全域 Toast 通知容器 -->
+  <div id="toast-container" class="fixed top-[104px] sm:top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-[92vw] max-w-md"></div>
+
+  <!-- 頂部 HUD 狀態列 -->
+  <header id="top-hud" class="fixed top-2.5 left-2.5 right-2.5 z-30 flex items-center justify-between gap-2 pointer-events-none">
+    <!-- 左側品牌與連線資訊 -->
+    <div class="pointer-events-auto flex items-center gap-2 glass-panel rounded-2xl px-3 py-2 shadow-soft max-w-[58vw] sm:max-w-none">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-cream-50 to-cream-200 border border-cream-300 flex items-center justify-center shrink-0">
+        <span class="text-base leading-none">🏢</span>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5">
+          <span class="font-bold text-xs sm:text-sm text-wood-700 truncate">WEiCiTY_CO 虛擬辦公室</span>
+          <span id="sync-mode-badge" class="hidden md:inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-cream-200 text-wood-600">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+            本機雙分頁預覽
+          </span>
+        </div>
+        <div class="flex items-center gap-2 text-[11px] text-wood-600/90 flex-wrap">
+          <button id="btn-online-list" class="inline-flex items-center gap-1 hover:text-wood-800 transition font-medium" title="查看全體在線名單">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>在線 <strong id="online-count" class="text-wood-800">1</strong></span>
+          </button>
+          <span class="text-cream-400">|</span>
+          <span class="inline-flex items-center gap-1" title="今日累計上線人次">
+            <span>📈 今日 <strong id="daily-visit-count" class="text-wood-800">1</strong></span>
+          </span>
+          <span class="text-cream-400">|</span>
+          <button id="btn-top-checkin" class="inline-flex items-center gap-1 hover:text-wood-800 transition" title="入口公佈欄與上班打卡">
+            <span>📋 打卡 <strong id="checkin-count" class="text-wood-800">0</strong></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右側功能工具群組 -->
+    <div class="pointer-events-auto flex items-center gap-1.5 flex-wrap justify-end">
+      <!-- 固定 4 視角切換（桌機直接顯示，手機折疊至快捷鈕） -->
+      <div id="camera-preset-bar" class="hidden lg:flex items-center gap-1 glass-panel rounded-2xl p-1 shadow-soft">
+        <button data-cam="front" class="cam-btn active-cam px-2.5 py-1.5 rounded-xl text-xs font-semibold transition">正面</button>
+        <button data-cam="left" class="cam-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold transition">左側</button>
+        <button data-cam="right" class="cam-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold transition">右側</button>
+        <button data-cam="top" class="cam-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold transition">全覽</button>
+      </div>
+
+      <!-- 手機版循環切換視角鈕 -->
+      <button id="btn-cam-cycle" class="lg:hidden glass-panel rounded-xl px-2.5 py-2 text-xs font-semibold text-wood-700 shadow-soft active:scale-95 transition flex items-center gap-1" title="切換視角">
+        <span>🎥</span>
+        <span id="cam-cycle-label">正面</span>
+      </button>
+
+      <!-- 日夜光影切換 -->
+      <button id="btn-day-night" class="glass-panel rounded-xl px-2.5 py-2 text-xs font-semibold text-wood-700 shadow-soft hover:bg-cream-50 active:scale-95 transition flex items-center gap-1" title="切換日夜光影模式">
+        <span id="day-night-icon">☀️</span>
+        <span id="day-night-label" class="hidden sm:inline">日間採光</span>
+      </button>
+
+      <!-- 辦公室背景音樂與靜音 -->
+      <div class="flex items-center glass-panel rounded-xl p-0.5 shadow-soft">
+        <button id="btn-lofi" class="px-2 py-1.5 rounded-lg text-xs font-semibold text-wood-700 hover:bg-cream-200/70 transition" title="開關辦公室背景音樂">
+          🎵
+        </button>
+        <button id="btn-mute" class="px-2 py-1.5 rounded-lg text-xs font-semibold text-wood-700 hover:bg-cream-200/70 transition" title="一鍵靜音 / 恢復音效">
+          🔊
+        </button>
+      </div>
+
+      <!-- 個人角色設定 -->
+      <button id="btn-profile" class="glass-panel rounded-xl px-2.5 py-2 text-xs font-semibold text-wood-700 shadow-soft hover:bg-cream-50 active:scale-95 transition" title="個人造型與資料設定">
+        👤 <span class="hidden md:inline">造型</span>
+      </button>
+
+      <!-- 管理員後台 -->
+      <button id="btn-admin" class="glass-panel rounded-xl px-2.5 py-2 text-xs font-semibold text-wood-700 shadow-soft hover:bg-cream-50 active:scale-95 transition" title="管理員後台">
+        ⚙️
+      </button>
+    </div>
+  </header>
+
+  <!-- 互動提示浮動膠囊（靠近/點擊設施或入座中提示） -->
+  <div id="context-action-bar" class="fixed bottom-24 sm:bottom-24 left-1/2 -translate-x-1/2 z-30 hidden items-center gap-2 glass-panel rounded-2xl px-3.5 py-2 shadow-soft border border-wood-400/30">
+    <span id="context-action-text" class="text-xs font-semibold text-wood-700">目前入座於工位 #01</span>
+    <button id="btn-context-primary" class="px-3 py-1 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-xs font-bold transition active:scale-95">
+      起身離開
+    </button>
+    <button id="btn-context-secondary" class="hidden px-3 py-1 rounded-xl bg-sage-500 hover:bg-sage-600 text-white text-xs font-bold transition active:scale-95">
+      敲打鍵盤
+    </button>
+  </div>
+
+  <!-- 底部主要互動 HUD（手機版開啟彈窗時會自動收合避免重疊） -->
+  <footer id="bottom-hud" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 w-[95vw] max-w-3xl pointer-events-none transition-all duration-200">
+    <div class="pointer-events-auto glass-panel rounded-2xl px-2.5 py-2 shadow-soft flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
+      <!-- 工作狀態切換 -->
+      <div class="flex items-center gap-1 shrink-0">
+        <button data-status="available" class="status-pill active-status px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition flex items-center gap-1" title="在線可討論">
+          <span>🟢</span><span class="hidden md:inline">在線</span>
+        </button>
+        <button data-status="focus" class="status-pill px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition flex items-center gap-1" title="專注勿擾">
+          <span>🔴</span><span class="hidden md:inline">專注</span>
+        </button>
+        <button data-status="meeting" class="status-pill px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition flex items-center gap-1" title="會議中">
+          <span>📞</span><span class="hidden md:inline">會議</span>
+        </button>
+        <button data-status="away" class="status-pill px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition flex items-center gap-1" title="暫離休息">
+          <span>☕</span><span class="hidden md:inline">暫離</span>
+        </button>
+      </div>
+
+      <div class="hidden sm:block h-5 w-px bg-cream-300 shrink-0"></div>
+
+      <!-- 快捷互動表情 -->
+      <div class="flex items-center gap-1 shrink-0">
+        <button data-emote="wave" class="emote-btn w-8 h-8 rounded-xl bg-cream-50 hover:bg-cream-200 border border-cream-300 text-sm transition active:scale-90" title="揮手打招呼">👋</button>
+        <button data-emote="clap" class="emote-btn w-8 h-8 rounded-xl bg-cream-50 hover:bg-cream-200 border border-cream-300 text-sm transition active:scale-90" title="拍手喝采">👏</button>
+        <button data-emote="like" class="emote-btn w-8 h-8 rounded-xl bg-cream-50 hover:bg-cream-200 border border-cream-300 text-sm transition active:scale-90" title="比讚鼓勵">👍</button>
+        <button data-emote="cheers" class="emote-btn w-8 h-8 rounded-xl bg-cream-50 hover:bg-cream-200 border border-cream-300 text-sm transition active:scale-90" title="乾杯慶祝">🥂</button>
+      </div>
+
+      <div class="hidden sm:block h-5 w-px bg-cream-300 shrink-0"></div>
+
+      <!-- 常用功能彈窗快捷鈕（已移除咖啡與點心快捷鈕，請走近茶水間咖啡機與點心吧親自取用） -->
+      <div class="flex items-center gap-1.5 ml-auto sm:ml-0">
+        <button id="btn-open-chat" class="relative px-2.5 py-1.5 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-xs font-bold transition active:scale-95 flex items-center gap-1">
+          <span>💬</span><span>聊天</span>
+          <span id="chat-unread-dot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-cream-50"></span>
+        </button>
+        <button id="btn-open-whiteboard" class="px-2.5 py-1.5 rounded-xl bg-sage-500 hover:bg-sage-600 text-white text-xs font-bold transition active:scale-95 flex items-center gap-1">
+          <span>📝</span><span class="hidden sm:inline">白板</span>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 彈窗：入口服務台・行政預約諮詢 -->
+  <div id="reception-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4 bg-wood-800/35">
+    <div class="w-full max-w-md bg-cream-50 border border-cream-300 rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 bg-gradient-to-r from-cream-200/90 to-sage-400/20 border-b border-cream-300 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-white border border-cream-300 flex items-center justify-center text-2xl shadow-sm">💁‍♀️</div>
+          <div>
+            <h2 class="text-base font-extrabold text-wood-800">小琳｜WEiCiTY_CO 櫃檯行政</h2>
+            <p class="text-[11px] text-wood-600">入口服務台・預約諮詢與貴賓接待</p>
+          </div>
+        </div>
+        <button id="btn-close-reception" class="w-8 h-8 rounded-xl hover:bg-cream-300 text-wood-700 font-bold">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="p-3.5 rounded-2xl bg-white border border-cream-300 text-xs sm:text-sm text-wood-800 leading-relaxed">
+          「您好，歡迎蒞臨 <strong>WEiCiTY_CO 虛擬辦公室</strong>！✨<br/>
+          如需預約專案諮詢、設計合作洽談或團隊會議時段，可直接點擊下方按鈕前往專屬預約日曆。若您是來訪貴賓，也歡迎先到右側毛布沙發區稍坐，我們的工讀生會立刻為您奉上現煮咖啡與手作點心喔！」
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="p-2.5 rounded-xl bg-cream-100 border border-cream-300">
+            <div class="text-[10px] text-wood-600">服務時段</div>
+            <div class="font-bold text-wood-800 mt-0.5">週一至週五 09:30–18:30</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-cream-100 border border-cream-300">
+            <div class="text-[10px] text-wood-600">接待服務</div>
+            <div class="font-bold text-wood-800 mt-0.5">預約諮詢 / 貴賓茶點招待</div>
+          </div>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2 pt-1">
+          <a id="btn-open-calendar" href="https://calendar.app.google/cAiGCMsuSghBFGtT9" target="_blank" rel="noopener noreferrer" class="flex-1 text-center px-4 py-2.5 rounded-2xl bg-sage-500 hover:bg-sage-600 text-white text-sm font-extrabold shadow-md transition active:scale-95">
+            📅 前往預約諮詢服務 ↗
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗：工讀生 NPC 互動與辦公環境狀態 -->
+  <div id="intern-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4 bg-wood-800/35">
+    <div class="w-full max-w-md bg-cream-50 border border-cream-300 rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 bg-cream-200/80 border-b border-cream-300 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-white border border-cream-300 flex items-center justify-center text-2xl shadow-sm">🧑‍🔧</div>
+          <div>
+            <h2 class="text-base font-extrabold text-wood-800">阿凱｜辦公室工讀生</h2>
+            <p class="text-[11px] text-wood-600">澆花整理・訪客茶點招待・久置咖啡回收</p>
+          </div>
+        </div>
+        <button id="btn-close-intern" class="w-8 h-8 rounded-xl hover:bg-cream-300 text-wood-700 font-bold">✕</button>
+      </div>
+      <div class="p-5 space-y-3.5 text-xs sm:text-sm">
+        <div class="p-3 rounded-2xl bg-white border border-cream-300">
+          <div class="text-[11px] font-bold text-wood-600">目前執勤狀態</div>
+          <div id="intern-status-text" class="font-extrabold text-wood-800 mt-1">正在巡視辦公室環境中...</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-cream-100 border border-cream-300 space-y-1 text-xs text-wood-700 leading-relaxed">
+          <div>🌿 <strong>植栽照護</strong>：定期提著灑水壺替辦公室各角落的琴葉榕與龜背芋澆水。</div>
+          <div>☕ <strong>久置回收</strong>：辦公桌／會議桌放置超過 <strong>30 分鐘</strong> 的咖啡，我會主動收去垃圾桶分類丟棄。</div>
+          <div>🍪 <strong>沙發招待</strong>：訪客入座沙發時泡咖啡端點心到橢圓桌招待，離開後會自動收桌洗杯！</div>
+        </div>
+        <div class="flex items-center justify-between text-xs text-wood-600 px-1">
+          <span>辦公／會議桌待收咖啡：<strong id="intern-items-count" class="text-wood-800">0</strong> 杯</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-intern-water-now" class="flex-1 px-3 py-2 rounded-xl bg-sage-500 hover:bg-sage-600 text-white text-xs font-bold transition active:scale-95">
+            🌿 請阿凱澆花
+          </button>
+          <button id="btn-intern-cleanup-now" class="flex-1 px-3 py-2 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-xs font-bold transition active:scale-95">
+            🗑️ 請阿凱馬上巡收
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 側邊抽屜：在線同事名單 -->
+  <aside id="online-drawer" class="fixed top-16 left-3 bottom-24 sm:bottom-20 w-[86vw] max-w-xs z-40 hidden flex-col glass-panel rounded-3xl shadow-2xl overflow-hidden border border-cream-300">
+    <div class="px-4 py-3 bg-cream-200/70 border-b border-cream-300 flex items-center justify-between">
+      <div>
+        <h2 class="text-sm font-extrabold text-wood-800">👥 全體在線同事</h2>
+        <p id="render-cap-note" class="text-[11px] text-wood-600">點擊同事可打招呼或敲肩提醒</p>
+      </div>
+      <button id="btn-close-online" class="w-7 h-7 rounded-lg hover:bg-cream-300/70 text-wood-700 font-bold">✕</button>
+    </div>
+    <div id="online-list-body" class="flex-1 overflow-y-auto p-3 space-y-2 custom-scroll"></div>
+  </aside>
+
+  <!-- 聊天室面板（3 大區域分頁：辦公區 / 會議室 / 沙發區，支援多人即時同步與離線保留紀錄） -->
+  <section id="chat-panel" class="fixed bottom-4 right-3 sm:bottom-20 sm:right-4 w-[94vw] sm:w-[400px] h-[64vh] max-h-[500px] z-40 hidden flex-col glass-panel rounded-3xl shadow-2xl overflow-hidden border border-cream-300">
+    <div class="px-3 py-2.5 bg-cream-200/80 border-b border-cream-300 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-1 bg-cream-100 p-1 rounded-xl border border-cream-300">
+        <button data-channel="office" class="chat-tab active-tab relative px-2.5 py-1 rounded-lg text-xs font-bold transition">💻 辦公區</button>
+        <button data-channel="meeting" class="chat-tab relative px-2.5 py-1 rounded-lg text-xs font-bold transition">🤝 會議室</button>
+        <button data-channel="lounge" class="chat-tab relative px-2.5 py-1 rounded-lg text-xs font-bold transition">🛋️ 沙發區</button>
+      </div>
+      <button id="btn-close-chat" class="w-7 h-7 rounded-lg hover:bg-cream-300/70 text-wood-700 font-bold shrink-0">✕</button>
+    </div>
+    <div id="chat-messages" class="flex-1 overflow-y-auto p-3 space-y-2.5 custom-scroll bg-cream-50/60"></div>
+    <form id="chat-form" class="p-2.5 bg-cream-100/95 border-t border-cream-300 flex items-center gap-2">
+      <input id="chat-input" type="text" maxlength="160" autocomplete="off" placeholder="輸入訊息，將同步顯示於頭頂氣泡..." class="flex-1 bg-white border border-cream-300 rounded-xl px-3 py-2 text-xs sm:text-sm text-wood-800 focus:outline-none focus:ring-2 focus:ring-wood-400" />
+      <button type="submit" class="px-3.5 py-2 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-xs font-bold transition active:scale-95 shrink-0">送出</button>
+    </form>
+  </section>
+
+  <!-- 彈窗：團隊雲端檔案櫃（Google Drive） -->
+  <div id="drive-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4 bg-wood-800/35">
+    <div class="w-full max-w-md bg-cream-50 border border-cream-300 rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 bg-cream-200/85 border-b border-cream-300 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-white border border-cream-300 flex items-center justify-center text-2xl shadow-sm">📁</div>
+          <div>
+            <h2 class="text-base font-extrabold text-wood-800">WEiCiTY_CO 團隊檔案資料櫃</h2>
+            <p class="text-[11px] text-wood-600">Google Drive 雲端共用資料夾</p>
+          </div>
+        </div>
+        <button id="btn-close-drive" class="w-8 h-8 rounded-xl hover:bg-cream-300 text-wood-700 font-bold">✕</button>
+      </div>
+      <div class="p-5 space-y-4 text-xs sm:text-sm">
+        <p class="text-wood-700 leading-relaxed">
+          所有團隊文件、設計原檔、企劃簡報與歸檔資料皆存放於共用 Google Drive 雲端檔案櫃，點擊下方按鈕即可直接開啟查看！
+        </p>
+        <a id="btn-open-drive" href="https://drive.google.com/drive/folders/1Qu3BopFbUuOg2tgDowzHv4Na0_yPftr0" target="_blank" rel="noopener noreferrer" class="block w-full text-center px-4 py-2.5 rounded-2xl bg-wood-500 hover:bg-wood-600 text-white font-extrabold shadow-md transition active:scale-95">
+          📂 開啟團隊雲端檔案櫃 ↗
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗：⚡ 超級電腦・核心專案中樞 -->
+  <div id="superpc-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4 bg-wood-800/35">
+    <div class="w-full max-w-md bg-cream-50 border border-cream-300 rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 bg-slate-800 text-cream-50 border-b border-slate-700 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-2xl">⚡</div>
+          <div>
+            <h2 class="text-base font-extrabold text-white">WEiCiTY_CO 超級電腦</h2>
+            <p class="text-[11px] text-emerald-300">弧形超寬曲面螢幕＋Mini PC・會議室白板專屬工作站</p>
+          </div>
+        </div>
+        <button id="btn-close-superpc" class="w-8 h-8 rounded-xl hover:bg-white/10 text-white font-bold">✕</button>
+      </div>
+      <div class="p-5 space-y-4 text-xs sm:text-sm">
+        <p class="text-wood-700 leading-relaxed">
+          已連線至最靠近共享白板的 <strong>WEiCiTY_CO 超級電腦（弧形曲面螢幕＋鋁合金 Mini PC）</strong>！點擊下方按鈕可立即開啟雲端核心專案工作區，進行簡報與團隊協作。
+        </p>
+        <a id="btn-open-superpc" href="https://drive.google.com/drive/project/1HpAfDrOv17qJDSQ7waDKKEvSNg6amBQr?project=1HpAfDrOv17qJDSQ7waDKKEvSNg6amBQr" target="_blank" rel="noopener noreferrer" class="block w-full text-center px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-md transition active:scale-95">
+          ⚡ 啟動超級電腦雲端專案 ↗
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗：歡迎進入（僅限 BOSS：maja / ezlife 與訪客；造型精簡為男生／女生雙款） -->
+  <div id="setup-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4 bg-wood-800/35">
+    <div class="w-full max-w-md max-h-[90vh] overflow-y-auto custom-scroll bg-cream-50 border border-cream-300 rounded-3xl shadow-2xl p-5 sm:p-6">
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <div>
+          <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-cream-200 text-wood-600 mb-1">WEiCiTY_CO STUDIO</span>
+          <h2 class="text-lg sm:text-xl font-extrabold text-wood-800">歡迎進入 WEiCiTY_CO 虛擬辦公室</h2>
+          <p class="text-xs text-wood-600 mt-0.5">請選擇 BOSS（maja / ezlife）或訪客身分，並挑選男生／女生造型入場。</p>
+        </div>
+        <button id="btn-close-setup" class="hidden w-8 h-8 rounded-xl hover:bg-cream-200 text-wood-700 font-bold">✕</button>
+      </div>
+
+      <form id="setup-form" class="space-y-4">
+        <!-- 身分模式切換：BOSS 專屬登入 vs 訪客進入 -->
+        <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-cream-200/80 border border-cream-300">
+          <button type="button" data-login-mode="boss" class="login-mode-btn py-2 px-3 rounded-xl text-xs font-extrabold transition">
+            👑 BOSS 登入
+          </button>
+          <button type="button" data-login-mode="guest" class="login-mode-btn py-2 px-3 rounded-xl text-xs font-extrabold transition">
+            👋 訪客進入
+          </button>
+        </div>
+
+        <!-- BOSS 專屬選擇區（僅限 maja / ezlife；若後台有轉正真人同仁則自動附列） -->
+        <div id="setup-boss-panel" class="space-y-2.5 p-3.5 rounded-2xl bg-cream-100 border border-cream-300">
+          <div class="text-[11px] font-extrabold text-wood-700">請選擇 BOSS 帳號（僅限 maja / ezlife）</div>
+          <div id="boss-identity-grid" class="grid grid-cols-2 gap-2"></div>
+          <div id="human-staff-section" class="hidden pt-2 border-t border-cream-300 space-y-1.5">
+            <div class="text-[11px] font-bold text-sage-600">🧑 已報到真人同仁帳號</div>
+            <div id="human-staff-list" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- 訪客進入區（職稱固定為來訪貴賓，禁止冒用 BOSS 名稱） -->
+        <div id="setup-guest-panel" class="hidden space-y-2 p-3.5 rounded-2xl bg-cream-100 border border-cream-300">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-extrabold text-wood-700" for="input-guest-name">訪客稱呼（選填）</label>
+            <span class="px-2 py-0.5 rounded-full bg-sage-500/15 text-sage-600 text-[10px] font-bold">身分：來訪貴賓</span>
+          </div>
+          <input id="input-guest-name" type="text" maxlength="14" placeholder="例如：王先生、訪客小安（空白預設為「貴賓訪客」）" class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-wood-400" />
+          <div id="setup-guest-error" class="hidden text-[11px] font-bold text-rose-600"></div>
+        </div>
+
+        <!-- 造型選擇（精簡為男生／女生兩款） -->
+        <div>
+          <label class="block text-xs font-bold text-wood-700 mb-2">選擇角色造型</label>
+          <div id="avatar-preset-grid" class="grid grid-cols-2 gap-3"></div>
+        </div>
+
+        <div class="pt-1 flex items-center justify-end gap-2">
+          <button type="submit" id="btn-save-profile" class="w-full px-6 py-2.5 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-sm font-bold shadow-md transition active:scale-95">
+            進入辦公室 ✨
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 彈窗：玻璃會議室互動共享白板 -->
+  <div id="whiteboard-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4 bg-wood-800/35">
+    <div class="w-full max-w-2xl max-h-[88vh] flex flex-col bg-cream-50 border border-cream-300 rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 bg-cream-200/80 border-b border-cream-300 flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-extrabold text-wood-800">📝 玻璃會議室・互動共享白板</h2>
+          <p class="text-[11px] text-wood-600">全員即時同步待辦事項與便利貼，並同步投影至 3D 會議室牆面</p>
+        </div>
+        <button id="btn-close-whiteboard" class="w-8 h-8 rounded-xl hover:bg-cream-300 text-wood-700 font-bold">✕</button>
+      </div>
+
+      <!-- 外部語音/視訊會議連結區塊 -->
+      <div class="px-5 py-3 bg-sage-400/15 border-b border-cream-300 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs text-wood-700 min-w-0">
+          <span class="text-base">🎙️</span>
+          <div class="truncate">
+            <span class="font-bold">會議室語音／視訊通話：</span>
+            <span id="meeting-link-label" class="text-wood-600">尚未設定外部連結</span>
+          </div>
+        </div>
+        <a id="btn-join-meeting-link" href="#" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-xl bg-sage-500 hover:bg-sage-600 text-white text-xs font-bold transition shadow-sm shrink-0">
+          一鍵開啟視訊會議 ↗
+        </a>
+      </div>
+
+      <!-- 新增便利貼表單 -->
+      <form id="whiteboard-form" class="p-4 border-b border-cream-300 flex flex-wrap sm:flex-nowrap items-center gap-2 bg-cream-100/70">
+        <input id="whiteboard-input" type="text" maxlength="80" placeholder="寫一張新便利貼或會議待辦事項..." class="flex-1 min-w-[180px] bg-white border border-cream-300 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sage-400" />
+        <select id="whiteboard-color" class="bg-white border border-cream-300 rounded-xl px-2.5 py-2 text-xs font-semibold text-wood-700">
+          <option value="amber">🌻 暖黃便利貼</option>
+          <option value="sage">🌿 嫩綠便利貼</option>
+          <option value="sky">☁️ 晴藍便利貼</option>
+          <option value="rose">🌸 粉橘便利貼</option>
+        </select>
+        <button type="submit" class="px-4 py-2 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-xs font-bold transition active:scale-95 shrink-0">新增貼上</button>
+      </form>
+
+      <!-- 待辦便利貼牆 -->
+      <div id="whiteboard-list" class="flex-1 overflow-y-auto p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 custom-scroll bg-cream-50"></div>
+    </div>
+  </div>
+
+  <!-- 彈窗：入口打卡牆與公司公佈欄 -->
+  <div id="bulletin-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4 bg-wood-800/35">
+    <div class="w-full max-w-lg max-h-[88vh] flex flex-col bg-cream-50 border border-cream-300 rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 bg-cream-200/80 border-b border-cream-300 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-extrabold text-wood-800">📋 WEiCiTY_CO 打卡牆與公佈欄</h2>
+          <p id="bulletin-date" class="text-[11px] text-wood-600"></p>
+        </div>
+        <button id="btn-close-bulletin" class="w-8 h-8 rounded-xl hover:bg-cream-300 text-wood-700 font-bold">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4 overflow-y-auto custom-scroll">
+        <!-- 最新公告列表（支援多則公告與置頂） -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-wood-700">📢 公司最新公告列表</span>
+            <span id="bulletin-ann-count" class="text-[11px] text-wood-500"></span>
+          </div>
+          <div id="bulletin-announcements-list" class="space-y-2.5"></div>
+        </div>
+
+        <!-- 打卡區塊 -->
+        <div class="rounded-2xl bg-gradient-to-br from-cream-100 to-cream-200/70 border border-cream-300 p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-bold text-wood-600">今日辦公出勤統計</div>
+            <div class="text-lg font-extrabold text-wood-800 mt-0.5">
+              今日打卡 <span id="bulletin-checkin-total" class="text-sage-600">0</span> 人・在線 <span id="bulletin-online-total" class="text-wood-600">1</span> 人
+            </div>
+            <div id="bulletin-my-status" class="text-xs text-wood-600 mt-1">今天尚未打卡，點右側按鈕完成上班報到！</div>
+          </div>
+          <button id="btn-do-checkin" class="w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-sage-500 hover:bg-sage-600 text-white text-sm font-extrabold shadow-md transition active:scale-95 shrink-0">
+            🔔 上班打卡
+          </button>
+        </div>
+
+        <!-- 今日打卡同事清單 -->
+        <div>
+          <h3 class="text-xs font-bold text-wood-700 mb-2">✨ 今日已打卡同事</h3>
+          <div id="bulletin-checkin-list" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗：管理員後台 -->
+  <div id="admin-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4 bg-wood-800/35">
+    <div class="w-full max-w-xl max-h-[90vh] flex flex-col bg-cream-50 border border-cream-300 rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 bg-cream-200/80 border-b border-cream-300 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-extrabold text-wood-800">⚙️ 管理員安全後台</h2>
+          <p class="text-[11px] text-wood-600">SHA-256 加鹽雜湊驗證・工作階段僅存於 sessionStorage</p>
+        </div>
+        <button id="btn-close-admin" class="w-8 h-8 rounded-xl hover:bg-cream-300 text-wood-700 font-bold">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto custom-scroll space-y-4">
+        <!-- 未登入表單 -->
+        <form id="admin-login-form" class="space-y-3">
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+            <strong>首次使用提示：</strong>預設最高權限帳號為 <code class="px-1 py-0.5 rounded bg-amber-100 font-mono">admin</code>，預設初始密碼為 <code class="px-1 py-0.5 rounded bg-amber-100 font-mono">weicity2026</code>（系統以加鹽 SHA-256 驗證，登入後請儘速修改密碼）。
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-wood-700 mb-1" for="admin-user-input">管理員帳號</label>
+            <input id="admin-user-input" type="text" required autocomplete="username" value="admin" class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-wood-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-wood-700 mb-1" for="admin-pass-input">管理員密碼</label>
+            <input id="admin-pass-input" type="password" required autocomplete="current-password" placeholder="請輸入管理員密碼" class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-wood-400" />
+          </div>
+          <div id="admin-login-error" class="hidden text-xs font-semibold text-rose-600"></div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-wood-600 hover:bg-wood-700 text-white text-sm font-bold transition">登入管理後台</button>
+        </form>
+
+        <!-- 已登入管理面板（清爽 4 大分類分頁） -->
+        <div id="admin-dashboard" class="hidden space-y-4">
+          <div class="flex items-center justify-between p-3 rounded-2xl bg-sage-400/15 border border-sage-400/30">
+            <div class="text-xs">
+              已登入：<strong id="admin-current-user" class="text-wood-800">admin</strong>
+              <span id="admin-current-role" class="ml-1.5 px-2 py-0.5 rounded-full bg-sage-500 text-white text-[10px] font-bold">最高管理員</span>
+            </div>
+            <button id="btn-admin-logout" class="px-3 py-1 rounded-lg bg-white border border-cream-300 text-xs font-bold text-wood-700 hover:bg-cream-200">登出</button>
+          </div>
+
+          <!-- 4 大管理分類分頁標籤列 -->
+          <div id="admin-tab-bar" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-2xl bg-cream-200/80 border border-cream-300">
+            <button type="button" data-admin-tab="stats" class="admin-tab active-admin-tab py-2 px-2 rounded-xl text-xs font-extrabold transition">
+              📊 數據儀表板
+            </button>
+            <button type="button" data-admin-tab="roster" class="admin-tab py-2 px-2 rounded-xl text-xs font-extrabold transition">
+              👥 團隊編制
+            </button>
+            <button type="button" data-admin-tab="comms" class="admin-tab py-2 px-2 rounded-xl text-xs font-extrabold transition">
+              📢 公告與會議
+            </button>
+            <button type="button" data-admin-tab="security" class="admin-tab py-2 px-2 rounded-xl text-xs font-extrabold transition">
+              🛡️ 帳號安全
+            </button>
+          </div>
+
+          <!-- 分頁 1：📊 上線人數統計儀表板（每日 / 每週 / 每月 / 每年 / 總計） -->
+          <section data-admin-pane="stats" class="admin-pane space-y-3 p-4 rounded-2xl bg-cream-100 border border-cream-300">
+            <div class="flex items-center justify-between">
+              <div class="text-xs font-extrabold text-wood-800">📊 辦公室上線人數統計儀表板</div>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sage-500/15 text-sage-600">雲端自動累計</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
+              <div class="p-2.5 rounded-xl bg-white border border-cream-300">
+                <div class="text-[10px] text-wood-600">每日（今日）</div>
+                <div id="stat-daily" class="text-lg font-extrabold text-sage-600 mt-0.5">0</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-white border border-cream-300">
+                <div class="text-[10px] text-wood-600">每週（7日）</div>
+                <div id="stat-weekly" class="text-lg font-extrabold text-wood-800 mt-0.5">0</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-white border border-cream-300">
+                <div class="text-[10px] text-wood-600">每月（本月）</div>
+                <div id="stat-monthly" class="text-lg font-extrabold text-wood-800 mt-0.5">0</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-white border border-cream-300">
+                <div class="text-[10px] text-wood-600">每年（今年）</div>
+                <div id="stat-yearly" class="text-lg font-extrabold text-wood-800 mt-0.5">0</div>
+              </div>
+              <div class="col-span-2 sm:col-span-1 p-2.5 rounded-xl bg-wood-600 text-cream-50">
+                <div class="text-[10px] text-cream-200">🏆 總計上線</div>
+                <div id="stat-total" class="text-lg font-extrabold mt-0.5">0</div>
+              </div>
+            </div>
+            <div class="pt-1">
+              <div class="text-[11px] font-bold text-wood-600 mb-1.5">近 7 日上線趨勢</div>
+              <div id="stat-7day-bars" class="pt-1 flex items-end justify-between gap-1.5 h-20 px-2 rounded-xl bg-white/80 border border-cream-300/70 pb-1.5"></div>
+            </div>
+          </section>
+
+          <!-- 分頁 2：👥 團隊編制管理（將工位 NPC 轉為真人帳號與職稱） -->
+          <section data-admin-pane="roster" class="admin-pane hidden space-y-3">
+            <div class="p-3 rounded-2xl bg-cream-100 border border-cream-300">
+              <div class="text-xs font-extrabold text-wood-800">👥 團隊編制管理（NPC ⇄ 真人帳號與職稱）</div>
+              <div class="text-[11px] text-wood-600 mt-0.5">公司兩位 BOSS 為 maja、ezlife；日後招募真人夥伴時，可將任一工位由 NPC 切換為真人帳號與職稱並同步更新 3D 桌牌。</div>
+            </div>
+            <div id="admin-roster-list" class="space-y-2 max-h-[46vh] overflow-y-auto custom-scroll pr-0.5"></div>
+          </section>
+
+          <!-- 分頁 3：📢 公佈欄管理、會議連結與白板維護 -->
+          <section data-admin-pane="comms" class="admin-pane hidden space-y-4">
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <label class="block text-xs font-extrabold text-wood-700">📢 公佈欄內容管理（新增／修改／刪除）</label>
+                <span id="admin-ann-mode-label" class="text-[11px] font-bold text-sage-600">新增公告模式</span>
+              </div>
+              <input id="admin-announcement-title" type="text" maxlength="40" placeholder="公告標題（例如：本週五下午茶交流）" class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-wood-400" />
+              <textarea id="admin-announcement-input" rows="3" maxlength="300" placeholder="輸入公告詳細內容..." class="w-full bg-white border border-cream-300 rounded-xl p-3 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-wood-400"></textarea>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-wood-700 cursor-pointer">
+                  <input id="admin-announcement-pinned" type="checkbox" class="accent-wood-600 w-4 h-4 rounded" />
+                  <span>📌 置頂顯示於 3D 公佈牆首則</span>
+                </label>
+                <div class="flex items-center gap-1.5">
+                  <button id="btn-cancel-edit-ann" type="button" class="hidden px-3 py-1.5 rounded-xl bg-cream-200 hover:bg-cream-300 text-wood-700 text-xs font-bold">取消編輯</button>
+                  <button id="btn-save-announcement" type="button" class="px-4 py-2 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-xs font-bold">新增公告並同步牆面</button>
+                </div>
+              </div>
+              <div id="admin-announcements-list" class="space-y-2 pt-1 max-h-44 overflow-y-auto custom-scroll"></div>
+            </div>
+
+            <div class="space-y-2 pt-3 border-t border-cream-300">
+              <label class="block text-xs font-extrabold text-wood-700">🎙️ 設定會議室外部語音／視訊連結（Google Meet / Discord）</label>
+              <div class="flex gap-2">
+                <input id="admin-meeting-link-input" type="url" placeholder="https://meet.google.com/xxx-xxxx-xxx" class="flex-1 bg-white border border-cream-300 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-wood-400" />
+                <button id="btn-save-meeting-link" class="px-4 py-2 rounded-xl bg-sage-500 hover:bg-sage-600 text-white text-xs font-bold shrink-0">儲存連結</button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-3 border-t border-cream-300">
+              <div>
+                <div class="text-xs font-extrabold text-wood-700">🧹 共享白板維護</div>
+                <div class="text-[11px] text-wood-600">一鍵清除會議室白板上的所有待辦便利貼</div>
+              </div>
+              <button id="btn-clear-whiteboard" class="px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold">清空白板</button>
+            </div>
+          </section>
+
+          <!-- 分頁 4：🛡️ 密碼修改與最高管理員帳號安全 -->
+          <section data-admin-pane="security" class="admin-pane hidden space-y-4">
+            <div class="space-y-2 p-3.5 rounded-2xl bg-cream-100 border border-cream-300">
+              <label class="block text-xs font-extrabold text-wood-700">🔑 修改當前帳號密碼（加鹽 SHA-256）</label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input id="admin-old-pass" type="password" placeholder="目前密碼" class="bg-white border border-cream-300 rounded-xl px-3 py-2 text-xs" />
+                <input id="admin-new-pass" type="password" placeholder="新密碼（至少 6 字元）" class="bg-white border border-cream-300 rounded-xl px-3 py-2 text-xs" />
+              </div>
+              <button id="btn-change-password" class="px-4 py-2 rounded-xl bg-wood-600 hover:bg-wood-700 text-white text-xs font-bold">更新密碼</button>
+            </div>
+
+            <div id="superadmin-accounts-section" class="hidden space-y-3 p-3.5 rounded-2xl bg-cream-100 border border-cream-300">
+              <div class="text-xs font-extrabold text-wood-700">🛡️ 管理員帳號管理（最高管理員專屬）</div>
+              <div id="admin-accounts-list" class="space-y-1.5"></div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input id="new-admin-username" type="text" placeholder="新管理員帳號" class="bg-white border border-cream-300 rounded-xl px-3 py-2 text-xs" />
+                <input id="new-admin-password" type="password" placeholder="初始密碼（≥6字）" class="bg-white border border-cream-300 rounded-xl px-3 py-2 text-xs" />
+                <button id="btn-add-admin" class="px-3 py-2 rounded-xl bg-sage-500 hover:bg-sage-600 text-white text-xs font-bold">新增管理員</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
