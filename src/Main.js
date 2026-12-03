@@ -116,10 +116,12 @@ class VirtualOfficeApp {
   }
 
   async start() {
+    this._bootStage = '建立 WebGL 場景';
     setBootProgress(25, '正在初始化高效 Three.js 奶油光影...');
     const container = document.getElementById('canvas-container');
     this.sceneManager = new SceneManager(container);
 
+    this._bootStage = '建置辦公室建築與家具';
     setBootProgress(48, '正在佈置服務台、大名牌工位、超級電腦與毛布沙發...');
     this.officeBuilder = new OfficeBuilder(this.sceneManager.scene);
     this.officeArtifacts = this.officeBuilder.build();
@@ -132,6 +134,7 @@ class VirtualOfficeApp {
       this.furnitureArtifacts.updateNightBlend(t);
     });
 
+    this._bootStage = '啟動 NPC 與互動系統';
     setBootProgress(68, '正在啟動 12 席專業員工 NPC、行政與工讀生...');
     this.collision = new CollisionSystem();
     this.cameraCtrl = new CameraController(this.sceneManager.camera, this.sceneManager.renderer.domElement);
@@ -190,18 +193,28 @@ class VirtualOfficeApp {
     this.localAvatar.root.rotation.y = this.localState.rotY;
     this.sceneManager.scene.add(this.localAvatar.root);
 
+    this._bootStage = '連線多人同步系統';
     setBootProgress(85, '正在連線多人同步與每日上線統計系統...');
     this._bindSyncEvents();
     this._bindKeyboardAndLifecycle();
 
-    await this.sync.init();
+    try {
+      await this.sync.init();
+    } catch (syncErr) {
+      console.warn('[WEiCiTY_CO Virtual Office] 同步初始化降階為離線模式：', syncErr);
+    }
     this.ui.setSyncModeBadge(this.sync.mode, this.sync.lastFirebaseError);
     if (this.sync.lastFirebaseError) {
       this.ui.showToast(`⚠️ Firebase 連線未啟用：${this.sync.lastFirebaseError}`, 'warn');
     }
 
     // 記錄本次上線人次（每日／每週／每月／每年／總計）
-    await this.sync.recordOnlineVisit(this.profile?.nickname || '訪客');
+    try {
+      await this.sync.recordOnlineVisit(this.profile?.nickname || '訪客');
+    } catch (visitErr) {
+      console.warn('[WEiCiTY_CO Virtual Office] 上線人次記錄略過：', visitErr);
+    }
+    this._bootStage = '套用初始畫面與視角';
     this._refreshSharedViews();
 
     this.sceneManager.setNightMode(this.prefs.nightMode, true);
@@ -1239,5 +1252,7 @@ class VirtualOfficeApp {
 const app = new VirtualOfficeApp();
 app.start().catch((err) => {
   console.error('[WEiCiTY_CO Virtual Office] 啟動失敗：', err);
-  setBootProgress(100, '初始化發生錯誤，請重新整理頁面。');
+  const stage = app._bootStage ? `（${app._bootStage}）` : '';
+  const detail = err?.message || String(err || '未知錯誤');
+  setBootProgress(100, `初始化發生錯誤${stage}：${detail}`);
 });
