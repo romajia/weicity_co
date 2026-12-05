@@ -17,14 +17,23 @@ export function getTodayDateKey() {
   return `${y}-${m}-${d}`;
 }
 
+let _memorySessionUid = null;
+
 export function getOrCreateSessionId() {
-  let id = sessionStorage.getItem(SESSION_UID_KEY);
-  if (!id) {
-    const rand = Math.random().toString(36).slice(2, 8);
-    id = `u_${Date.now().toString(36)}_${rand}`;
-    sessionStorage.setItem(SESSION_UID_KEY, id);
+  try {
+    let id = sessionStorage.getItem(SESSION_UID_KEY);
+    if (!id) {
+      const rand = Math.random().toString(36).slice(2, 8);
+      id = `u_${Date.now().toString(36)}_${rand}`;
+      sessionStorage.setItem(SESSION_UID_KEY, id);
+    }
+    return id;
+  } catch {
+    if (!_memorySessionUid) {
+      _memorySessionUid = `u_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    }
+    return _memorySessionUid;
   }
-  return id;
 }
 
 export function loadProfile() {

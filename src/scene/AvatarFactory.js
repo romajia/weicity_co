@@ -315,37 +315,10 @@ export class AvatarController {
     this.buildModel(presetId);
   }
 
-  _clearBodyModel() {
-    const disposedGeos = new Set();
-    this.bodyGroup.traverse((child) => {
-      if (
-        child.isMesh &&
-        child.geometry &&
-        child.geometry !== sharedShadowGeo &&
-        child.geometry !== sharedHitProxyGeo &&
-        !disposedGeos.has(child.geometry)
-      ) {
-        child.geometry.dispose();
-        disposedGeos.add(child.geometry);
-      }
-    });
+  buildModel(presetId) {
     while (this.bodyGroup.children.length > 0) {
       this.bodyGroup.remove(this.bodyGroup.children[0]);
     }
-  }
-
-  dispose() {
-    this._clearBodyModel();
-    this.parts = {};
-    this.coffeeCup = null;
-    this.snackPlate = null;
-    this.wateringCan = null;
-    this.shadowDisc = null;
-    this.hitProxy = null;
-  }
-
-  buildModel(presetId) {
-    this._clearBodyModel();
 
     const preset = NPC_PRESETS[presetId] || AVATAR_MAP[presetId] || AVATAR_PRESETS[0];
     this.presetId = preset.id;
@@ -585,7 +558,7 @@ export class AvatarController {
         this.snackPlate = createSnackPlateMesh();
         this.snackPlate.position.set(0, 0.0, 0.045);
         this.snackPlate.visible = false;
-        this.snackPivot.add(this.snackPivot);
+        this.snackPivot.add(this.snackPlate);
         pivot.add(this.snackPivot);
       }
 
@@ -977,23 +950,25 @@ export class AvatarController {
 
     if (seated) {
       targetBodyY = seatY - 0.39;
-      targetBodyZ = isTypingNow ? 0.14 : 0.08;
+      targetBodyZ = isTypingNow ? 0.16 : 0.08;
       lHipX = -Math.PI * 0.47;
       rHipX = -Math.PI * 0.47;
       lKneeX = Math.PI * 0.47;
       rKneeX = Math.PI * 0.47;
 
       if (isTypingNow) {
-        // 雙臂前伸內聚，雙手手掌直接落於桌面機械鍵盤鍵帽上方輕快敲擊！
+        // 雙臂自然前伸內聚 (+0.28 / -0.28)，雙手手掌精準落於桌面機械鍵盤鍵帽上敲擊！
         const tFast = this.animTime * 20;
-        lArmX = -1.29 + Math.sin(tFast) * 0.09;
-        rArmX = -1.29 + Math.cos(tFast + 0.7) * 0.09;
-        lArmZ = -0.17;
-        rArmZ = 0.17;
+        lArmX = -1.24 + Math.sin(tFast) * 0.085;
+        rArmX = -1.24 + Math.cos(tFast + 0.7) * 0.085;
+        lArmZ = 0.28;
+        rArmZ = -0.28;
         headPitch = 0.12 + Math.sin(this.animTime * 7) * 0.028;
       } else {
         lArmX = -0.52 + Math.sin(this.animTime * 3.5) * 0.03;
         rArmX = -0.52 + Math.cos(this.animTime * 3.5) * 0.03;
+        lArmZ = 0.10;
+        rArmZ = -0.10;
       }
     } else if (moving) {
       const swing = Math.sin(this.animTime * 12.5);
@@ -1020,8 +995,8 @@ export class AvatarController {
       const washWave = Math.sin(this.animTime * 12);
       lArmX = -0.95 + washWave * 0.12;
       rArmX = -0.95 - washWave * 0.12;
-      lArmZ = -0.16;
-      rArmZ = 0.16;
+      lArmZ = 0.22;
+      rArmZ = -0.22;
     }
     if (watering) {
       const tilt = Math.sin(this.animTime * 4.2) * 0.12;
@@ -1057,10 +1032,10 @@ export class AvatarController {
         }
       } else if (this.activeEmote === 'clap') {
         lArmX = -1.1;
-        lArmZ = -0.32 + Math.abs(Math.sin(t * 1.2)) * 0.26;
+        lArmZ = 0.36 - Math.abs(Math.sin(t * 1.2)) * 0.24;
         if (!hasCoffee) {
           rArmX = -1.1;
-          rArmZ = 0.32 - Math.abs(Math.sin(t * 1.2)) * 0.26;
+          rArmZ = -0.36 + Math.abs(Math.sin(t * 1.2)) * 0.24;
         }
       } else if (this.activeEmote === 'like') {
         if (hasCoffee) lArmX = -2.12;

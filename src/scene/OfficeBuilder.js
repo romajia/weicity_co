@@ -753,13 +753,18 @@ export class OfficeBuilder {
   }
 
   _buildDecorations() {
-    // 1. 入口迎賓圓形地毯
+    // 1. 入口迎賓圓形地毯（啟用 polygonOffset 防止手機端地板深度閃爍破圖）
     const welcomeRug = new THREE.Mesh(
       new THREE.CircleGeometry(1.95, 32),
-      new THREE.MeshLambertMaterial({ map: createRugTexture('welcome') })
+      new THREE.MeshLambertMaterial({
+        map: createRugTexture('welcome'),
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -2,
+      })
     );
     welcomeRug.rotation.x = -Math.PI / 2;
-    welcomeRug.position.set(-7.4, 0.012, 6.8);
+    welcomeRug.position.set(-7.4, 0.018, 6.8);
     welcomeRug.receiveShadow = true;
     welcomeRug.userData.isWalkableFloor = true;
     welcomeRug.matrixAutoUpdate = false;
@@ -769,10 +774,15 @@ export class OfficeBuilder {
     // 2. 茶水休憩區奶油編織大地毯
     const loungeRug = new THREE.Mesh(
       new THREE.PlaneGeometry(5.6, 4.7),
-      new THREE.MeshLambertMaterial({ map: createRugTexture('lounge') })
+      new THREE.MeshLambertMaterial({
+        map: createRugTexture('lounge'),
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -2,
+      })
     );
     loungeRug.rotation.x = -Math.PI / 2;
-    loungeRug.position.set(6.2, 0.012, 5.1);
+    loungeRug.position.set(6.2, 0.018, 5.1);
     loungeRug.receiveShadow = true;
     loungeRug.userData.isWalkableFloor = true;
     loungeRug.matrixAutoUpdate = false;

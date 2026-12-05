@@ -169,10 +169,12 @@ export class SetupModal {
       }
     });
 
-    this.formEl.addEventListener('submit', (e) => {
-      e.preventDefault();
+    const handleConfirmEnter = (e) => {
+      if (e) e.preventDefault();
+      if (this.modalEl.classList.contains('hidden')) return;
       this.guestErrorEl?.classList.add('hidden');
 
+      let payload;
       if (this.loginMode === 'guest') {
         const rawGuest = (this.guestNameInput?.value || '').trim();
         const lower = rawGuest.toLowerCase();
@@ -185,25 +187,33 @@ export class SetupModal {
           return;
         }
         const guestNick = rawGuest || '貴賓訪客';
-        this.onSave?.({
+        payload = {
           nickname: guestNick,
           role: '來訪貴賓',
           avatarId: this.selectedAvatarId,
           isGuest: true,
-        });
-        this.close();
-        return;
+        };
+      } else {
+        payload = {
+          nickname: this.selectedIdentity.nickname,
+          role: this.selectedIdentity.role,
+          avatarId: this.selectedAvatarId,
+          isGuest: false,
+        };
       }
 
-      // BOSS（或後台已轉正真人同仁）專屬登入
-      this.onSave?.({
-        nickname: this.selectedIdentity.nickname,
-        role: this.selectedIdentity.role,
-        avatarId: this.selectedAvatarId,
-        isGuest: false,
-      });
+      // 先收起手機虛擬鍵盤並立即關閉登入視窗，確保任何行動瀏覽器皆絕不卡在登入畫面！
+      this.guestNameInput?.blur?.();
       this.close();
-    });
+      try {
+        this.onSave?.(payload);
+      } catch (err) {
+        console.error('[SetupModal] 儲存角色設定時發生非致命錯誤：', err);
+      }
+    };
+
+    this.formEl.addEventListener('submit', handleConfirmEnter);
+    this.saveBtn?.addEventListener('click', handleConfirmEnter);
   }
 
   open(profile = null, allowCancel = false) {

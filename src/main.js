@@ -93,6 +93,7 @@ class VirtualOfficeApp {
     this.navPath = [];
     this.pendingArrivalAction = null;
     this.navStuckTime = 0;
+    this.hasMovedSinceBoot = false;
     this.keys = new Set();
 
     this.latestPresenceList = [];
@@ -100,6 +101,8 @@ class VirtualOfficeApp {
     this.hoveredNpcUid = null;
     this._renderedPlayers = [];
     this._dynProxies = [];
+    this._npcStandBuf = [];
+    this._occupiedSet = new Set();
     this._localRenderEntry = {
       uid: this.sessionId,
       isLocal: true,
@@ -116,26 +119,22 @@ class VirtualOfficeApp {
   }
 
   async start() {
-    this._bootStage = '建立 WebGL 場景';
     setBootProgress(25, '正在初始化高效 Three.js 奶油光影...');
     const container = document.getElementById('canvas-container');
     this.sceneManager = new SceneManager(container);
 
-    this._bootStage = '建置辦公室建築與家具';
     setBootProgress(48, '正在佈置服務台、大名牌工位、超級電腦與毛布沙發...');
     this.officeBuilder = new OfficeBuilder(this.sceneManager.scene);
     this.officeArtifacts = this.officeBuilder.build();
 
     this.furnitureBuilder = new FurnitureBuilder(this.sceneManager.scene);
     this.furnitureArtifacts = this.furnitureBuilder.build();
-    this.sceneManager.optimizeSceneForMobile?.();
 
     this.sceneManager.onNightUpdate((t) => {
       this.officeArtifacts.updateNightBlend(t);
       this.furnitureArtifacts.updateNightBlend(t);
     });
 
-    this._bootStage = '啟動 NPC 與互動系統';
     setBootProgress(68, '正在啟動 12 席專業員工 NPC、行政與工讀生...');
     this.collision = new CollisionSystem();
     this.cameraCtrl = new CameraController(this.sceneManager.camera, this.sceneManager.renderer.domElement);
@@ -194,7 +193,6 @@ class VirtualOfficeApp {
     this.localAvatar.root.rotation.y = this.localState.rotY;
     this.sceneManager.scene.add(this.localAvatar.root);
 
-    this._bootStage = '連線多人同步系統';
     setBootProgress(85, '正在連線多人同步與每日上線統計系統...');
     this._bindSyncEvents();
     this._bindKeyboardAndLifecycle();
@@ -202,7 +200,7 @@ class VirtualOfficeApp {
     try {
       await this.sync.init();
     } catch (syncErr) {
-      console.warn('[WEiCiTY_CO Virtual Office] 同步初始化降階為離線模式：', syncErr);
+      console.warn('[WEiCiTY_CO] 多人同步降階為本機模式：', syncErr);
     }
     this.ui.setSyncModeBadge(this.sync.mode, this.sync.lastFirebaseError);
     if (this.sync.lastFirebaseError) {
@@ -213,9 +211,8 @@ class VirtualOfficeApp {
     try {
       await this.sync.recordOnlineVisit(this.profile?.nickname || '訪客');
     } catch (visitErr) {
-      console.warn('[WEiCiTY_CO Virtual Office] 上線人次記錄略過：', visitErr);
+      console.warn('[WEiCiTY_CO] 略過上線統計紀錄：', visitErr);
     }
-    this._bootStage = '套用初始畫面與視角';
     this._refreshSharedViews();
 
     this.sceneManager.setNightMode(this.prefs.nightMode, true);
@@ -225,6 +222,7 @@ class VirtualOfficeApp {
     this.ui.setAudioUI({ muted: this.prefs.muted, lofi: this.prefs.lofi });
     this.ui.setWorkStatusActive(this.localState.status);
 
+    window.__WEICITY_BOOTED__ = true;
     setBootProgress(100, '歡迎進入 WEiCiTY_CO 虛擬辦公室！');
     setTimeout(() => {
       hideBootLoader();
@@ -356,6 +354,7 @@ class VirtualOfficeApp {
   _bindSyncEvents() {
     this.sync.on('presence', (list) => {
       this.latestPresenceList = list;
+      this._ensureSpawnNotStacked(list);
       this._reconcileRemotePlayers(list);
       this._refreshSharedViews();
     });
@@ -439,11 +438,61 @@ class VirtualOfficeApp {
 
   handleFloorClick(point) {
     if (!this.profile) return;
+    this.hasMovedSinceBoot = true;
     if (this.localState.seatId) {
       this.standUpFromSeat(false);
     }
     this.pendingArrivalAction = null;
-    this.navPath = this.collision.findPath(this.localState.x, this.localState.z, point.x, point.z);
+    const safeGoal = this._avoidStandingOverlap(point.x, point.z);
+    this.navPath = this.collision.findPath(this.localState.x, this.localState.z, safeGoal.x, safeGoal.z);
+  }
+
+  _avoidStandingOverlap(tx, tz) {
+    const npcStands = this.npcManager ? this.npcManager.getStandingActorPositions(this._npcStandBuf) : [];
+    const checkClear = (cx, cz) => {
+      for (const [, rem] of this.remoteAvatars.entries()) {
+        if (rem.visible && Math.hypot(cx - rem.curX, cz - rem.curZ) < 0.80) return false;
+      }
+      for (let i = 0; i < npcStands.length; i += 1) {
+        if (Math.hypot(cx - npcStands[i].x, cz - npcStands[i].z) < 0.80) return false;
+      }
+      return true;
+    };
+    if (checkClear(tx, tz)) return { x: tx, z: tz };
+    const dirs = [[0.85, 0], [-0.85, 0], [0, 0.85], [0, -0.85], [0.65, 0.65], [-0.65, 0.65]];
+    for (let i = 0; i < dirs.length; i += 1) {
+      const cand = this.collision.findNearestWalkable(tx + dirs[i][0], tz + dirs[i][1]);
+      if (checkClear(cand.x, cand.z)) return cand;
+    }
+    return { x: tx, z: tz };
+  }
+
+  _ensureSpawnNotStacked(presenceList) {
+    if (this.hasMovedSinceBoot || this.localState.seatId || this.navPath.length > 0) return;
+    const others = (presenceList || []).filter((p) => p.uid && p.uid !== this.sessionId && !p.seatId);
+    const tooClose = others.some((p) => Math.hypot((p.x ?? 0) - this.localState.x, (p.z ?? 0) - this.localState.z) < 0.85);
+    if (!tooClose) return;
+
+    const candidates = [
+      { x: -7.4, z: 7.0 },
+      { x: -6.35, z: 7.0 },
+      { x: -8.45, z: 7.0 },
+      { x: -7.4, z: 5.95 },
+      { x: -6.35, z: 5.95 },
+      { x: -8.45, z: 5.95 },
+      { x: -5.3, z: 7.0 },
+    ];
+    for (let i = 0; i < candidates.length; i += 1) {
+      const c = candidates[i];
+      const clear = others.every((p) => Math.hypot((p.x ?? 0) - c.x, (p.z ?? 0) - c.z) >= 0.85);
+      if (clear) {
+        this.localState.x = c.x;
+        this.localState.z = c.z;
+        this.localAvatar?.root.position.set(c.x, 0, c.z);
+        if (this.profile) this._pushMyPresence(true);
+        return;
+      }
+    }
   }
 
   handleObjectInteract(data, hitPoint = null) {
@@ -571,12 +620,14 @@ class VirtualOfficeApp {
       return;
     }
 
-    // 3. 點擊工位專業員工 NPC → BOSS 與專業同事聊聊該領域專業！
+    // 3. 點擊工位專業員工 NPC（無論在工位、會議室或沙發區休息皆可自然上前交談，且絕不重疊！）
     if (data.interactType === 'staffNpc' && data.staffSeatId) {
-      const standPos = this.npcManager.getStaffNpcStandPos(data.staffSeatId);
-      const seat = SEAT_MAP[data.staffSeatId];
+      const standPos = this.npcManager.getStaffNpcStandPos(data.staffSeatId, this.localState);
       this._walkToAndRun(standPos, () => {
-        if (seat) this._facePoint({ x: seat.x, z: seat.z });
+        const staffLive = this.npcManager.staffNpcs.get(data.staffSeatId);
+        const seat = SEAT_MAP[data.staffSeatId];
+        if (staffLive) this._facePoint({ x: staffLive.x, z: staffLive.z });
+        else if (seat) this._facePoint({ x: seat.x, z: seat.z });
         this.localAvatar.triggerEmote('wave');
         const info = this.npcManager.interactWithStaffNpc(data.staffSeatId, this.profile?.nickname || 'BOSS', this.localState);
         if (info) {
@@ -953,7 +1004,6 @@ class VirtualOfficeApp {
     for (const [uid, entry] of this.remoteAvatars.entries()) {
       if (!allIds.has(uid)) {
         this.sceneManager.scene.remove(entry.controller.root);
-        entry.controller.dispose?.();
         this.remoteAvatars.delete(uid);
       }
     }
@@ -1035,25 +1085,37 @@ class VirtualOfficeApp {
   _startLoop() {
     if (this.rafId || this.isPaused) return;
     const tick = (now) => {
-      if (this.isPaused || document.hidden) {
+      if (this.isPaused) {
         this.rafId = null;
         return;
       }
       this.rafId = requestAnimationFrame(tick);
-      if (this.sceneManager?.isContextLost) {
-        this.lastFrameTime = now;
-        return;
-      }
       const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
       this.lastFrameTime = now;
 
       this._updateLocalMovement(dt);
       this._updateRemoteAvatars(dt);
       this.npcManager.update(dt, {
+        localUid: this.sessionId,
         localPos: this.localState,
         presenceList: this.latestPresenceList,
       });
       this.furnitureArtifacts.updateAnimations(dt);
+
+      // 即時同步玩家與跨區 NPC（會議室／沙發／工位）的座位光圈狀態
+      const occ = this._occupiedSet;
+      occ.clear();
+      if (this.localState.seatId) occ.add(this.localState.seatId);
+      for (let i = 0; i < this.latestPresenceList.length; i += 1) {
+        const sid = this.latestPresenceList[i].seatId;
+        if (sid) occ.add(sid);
+      }
+      this.npcManager.appendNpcOccupiedSeats(occ);
+      if (occ.size !== this._lastOccSize || this._frameCounter === undefined || (this._frameCounter % 20 === 0)) {
+        this._lastOccSize = occ.size;
+        this.furnitureArtifacts.updateSeatOccupancy(occ);
+      }
+      this._frameCounter = ((this._frameCounter || 0) + 1) % 600;
 
       this.clockRefreshTimer += dt;
       if (this.clockRefreshTimer >= 15) {
@@ -1116,6 +1178,7 @@ class VirtualOfficeApp {
     let moved = false;
 
     if (hasManualInput && this.profile) {
+      this.hasMovedSinceBoot = true;
       if (this.localState.seatId) {
         this.standUpFromSeat(false);
       }
@@ -1197,6 +1260,31 @@ class VirtualOfficeApp {
           break;
         }
       }
+    } else if (!this.localState.seatId) {
+      // 站立待機防重疊微避讓：若有其他在線真人角色貼近 < 0.76m，柔和滑開保持個人空間！
+      let pushX = 0;
+      let pushZ = 0;
+      this.remoteAvatars.forEach((rem) => {
+        if (!rem.visible || rem.data?.seatId) return;
+        const dx = this.localState.x - rem.curX;
+        const dz = this.localState.z - rem.curZ;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 0.76) {
+          const ux = dist > 0.001 ? dx / dist : 1;
+          const uz = dist > 0.001 ? dz / dist : 0;
+          const amt = Math.min(0.76 - dist, (0.76 - dist) * 4.5 * dt);
+          pushX += ux * amt;
+          pushZ += uz * amt;
+        }
+      });
+      if (Math.abs(pushX) > 0.0004 || Math.abs(pushZ) > 0.0004) {
+        const res = this.collision.resolveMove(this.localState.x, this.localState.z, pushX, pushZ);
+        if (Math.hypot(res.x - this.localState.x, res.z - this.localState.z) > 0.0005) {
+          this.localState.x = res.x;
+          this.localState.z = res.z;
+          moved = true;
+        }
+      }
     }
 
     const wasMoving = this.localState.moving;
@@ -1253,7 +1341,6 @@ class VirtualOfficeApp {
 const app = new VirtualOfficeApp();
 app.start().catch((err) => {
   console.error('[WEiCiTY_CO Virtual Office] 啟動失敗：', err);
-  const stage = app._bootStage ? `（${app._bootStage}）` : '';
-  const detail = err?.message || String(err || '未知錯誤');
-  setBootProgress(100, `初始化發生錯誤${stage}：${detail}`);
+  const reason = err?.message ? `（原因：${err.message}）` : '';
+  setBootProgress(100, `初始化發生錯誤${reason}，請重新整理頁面。`);
 });

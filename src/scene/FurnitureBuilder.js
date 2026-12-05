@@ -13,39 +13,161 @@ import { batchStaticMeshes } from './meshBatcher.js';
 
 function createMonitorScreenTexture(index) {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 160;
+  canvas.width = 384;
+  canvas.height = 240;
   const ctx = canvas.getContext('2d');
 
-  // 柔和護眼羊皮紙螢幕色調，不反白刺眼
-  ctx.fillStyle = '#EFE7D8';
-  ctx.fillRect(0, 0, 256, 160);
-
-  ctx.fillStyle = '#DFD1BC';
-  ctx.fillRect(0, 0, 256, 22);
-  ['#E06D6D', '#E6B458', '#72B376'].forEach((c, idx) => {
-    ctx.fillStyle = c;
-    ctx.beginPath();
-    ctx.arc(14 + idx * 14, 11, 4, 0, Math.PI * 2);
-    ctx.fill();
-  });
-
-  ctx.fillStyle = '#E5D8C5';
-  ctx.fillRect(0, 22, 54, 138);
-
-  const themeAccent = ['#6B8F78', '#A87D59', '#6B88A3'][index % 3];
-  ctx.fillStyle = themeAccent;
-  ctx.fillRect(68, 34, 112, 16);
-
-  ctx.fillStyle = '#C6B69F';
-  for (let i = 0; i < 4; i += 1) {
-    ctx.fillRect(68, 60 + i * 20, 140 - (i % 2) * 36, 10);
+  const mode = index % 3; // 0: 設計畫布, 1: 程式開發 IDE, 2: 數據企劃儀表板
+  if (mode === 1) {
+    // 柔和深焙摩卡護眼 IDE 主題（工程團隊）
+    ctx.fillStyle = '#262322';
+    ctx.fillRect(0, 0, 384, 240);
+    ctx.fillStyle = '#1D1A19';
+    ctx.fillRect(0, 0, 384, 28);
+    ctx.fillRect(0, 28, 72, 212);
+    ['#E47168', '#E8B858', '#6EC488'].forEach((c, idx) => {
+      ctx.fillStyle = c;
+      ctx.beginPath(); ctx.arc(18 + idx * 16, 14, 5, 0, Math.PI * 2); ctx.fill();
+    });
+    const codeColors = ['#7CC8F8', '#98DF9A', '#F4B97A', '#DF9CF2', '#E5DDD0'];
+    for (let line = 0; line < 9; line += 1) {
+      ctx.fillStyle = '#5B534D';
+      ctx.fillRect(14, 42 + line * 20, 42, 8);
+      const indent = (line % 3) * 18;
+      ctx.fillStyle = codeColors[line % codeColors.length];
+      ctx.fillRect(88 + indent, 42 + line * 20, 74 + ((line * 37) % 110), 9);
+      if (line % 2 === 0) {
+        ctx.fillStyle = codeColors[(line + 2) % codeColors.length];
+        ctx.fillRect(218 + indent * 0.5, 42 + line * 20, 68, 9);
+      }
+    }
+  } else if (mode === 0) {
+    // 精品設計畫布與色票面板（創意／視覺／UIUX 團隊）
+    ctx.fillStyle = '#F3ECE0';
+    ctx.fillRect(0, 0, 384, 240);
+    ctx.fillStyle = '#E2D5C1';
+    ctx.fillRect(0, 0, 384, 28);
+    ['#E06D6D', '#E6B458', '#72B376'].forEach((c, idx) => {
+      ctx.fillStyle = c;
+      ctx.beginPath(); ctx.arc(18 + idx * 16, 14, 5, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.fillStyle = '#EAE0D0';
+    ctx.fillRect(0, 28, 64, 212);
+    ctx.fillRect(316, 28, 68, 212);
+    ctx.fillStyle = '#FFFDF9';
+    ctx.fillRect(82, 46, 216, 174);
+    ctx.fillStyle = '#D98E73';
+    ctx.beginPath(); ctx.arc(146, 118, 36, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#5F9577';
+    ctx.fillRect(172, 92, 96, 58);
+    ctx.fillStyle = '#E5BA64';
+    ctx.fillRect(108, 170, 160, 26);
+    ['#D98E73', '#5F9577', '#E5BA64', '#698EB8'].forEach((sw, sIdx) => {
+      ctx.fillStyle = sw;
+      ctx.fillRect(328, 46 + sIdx * 36, 44, 24);
+    });
+  } else {
+    // 專案排程與成長曲線看板（PM／行銷／企劃／BD）
+    ctx.fillStyle = '#F5EFE4';
+    ctx.fillRect(0, 0, 384, 240);
+    ctx.fillStyle = '#DFD2BE';
+    ctx.fillRect(0, 0, 384, 28);
+    ['#E06D6D', '#E6B458', '#72B376'].forEach((c, idx) => {
+      ctx.fillStyle = c;
+      ctx.beginPath(); ctx.arc(18 + idx * 16, 14, 5, 0, Math.PI * 2); ctx.fill();
+    });
+    const barColors = ['#5B8E74', '#6E95B8', '#DE9B5E', '#C9756B', '#88AB75'];
+    for (let b = 0; b < 5; b += 1) {
+      const bh = 56 + ((b * 31) % 92);
+      ctx.fillStyle = barColors[b];
+      ctx.fillRect(38 + b * 46, 206 - bh, 30, bh);
+    }
+    ctx.fillStyle = '#EAE0CE';
+    ctx.fillRect(276, 46, 90, 160);
+    for (let k = 0; k < 4; k += 1) {
+      ctx.fillStyle = barColors[k];
+      ctx.fillRect(288, 60 + k * 36, 66, 20);
+    }
   }
-  ctx.fillStyle = '#DFCCB2';
-  ctx.fillRect(194, 34, 48, 96);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * 真實 75% 雙色機械鍵盤鍵帽貼圖（含獨立鍵帽縫隙、珊瑚紅 Esc、鼠尾草綠 Enter、空白鍵與方向鍵！）
+ */
+function createKeyboardTopTexture(darkTheme = false) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 104;
+  const ctx = c.getContext('2d');
+
+  // 鍵盤鋁合金上蓋外框與內凹鍵槽
+  ctx.fillStyle = darkTheme ? '#2C333D' : '#EDE4D5';
+  ctx.fillRect(0, 0, 256, 104);
+  ctx.fillStyle = darkTheme ? '#161B22' : '#584E46';
+  ctx.fillRect(8, 10, 240, 86);
+
+  // 右上角 3 顆精緻狀態指示燈
+  ['#5CE09B', '#6CC4F8', '#F2C166'].forEach((ledCol, i) => {
+    ctx.fillStyle = ledCol;
+    ctx.beginPath();
+    ctx.arc(224 + i * 9, 5, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  const alphaKey = darkTheme ? '#3F4856' : '#FAF6EE';
+  const modKey = darkTheme ? '#2E3642' : '#D5C8B5';
+  const escKey = '#E06856';
+  const enterKey = '#559676';
+  const arrowKey = '#E4B352';
+
+  const drawKey = (x, y, w, h, fill) => {
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.fillRect(x, y + 1.5, w, h);
+    ctx.fillStyle = fill;
+    ctx.fillRect(x, y, w, h - 1.5);
+  };
+
+  // Row 0: Esc + F1~F12 + Del
+  for (let col = 0; col < 14; col += 1) {
+    const colFill = col === 0 ? escKey : (col >= 5 && col <= 8) ? modKey : alphaKey;
+    drawKey(11 + col * 16.8, 13, 14.5, 13, colFill);
+  }
+  // Row 1: 數字列 + Backspace
+  for (let col = 0; col < 13; col += 1) {
+    const kw = col === 12 ? 28.5 : 14.8;
+    drawKey(11 + col * 17.0, 29, kw, 14, col === 12 ? modKey : alphaKey);
+  }
+  // Row 2: Tab + QWERTY
+  drawKey(11, 46, 22, 14, modKey);
+  for (let col = 0; col < 12; col += 1) {
+    drawKey(35.5 + col * 17.4, 46, col === 11 ? 21 : 15, 14, col === 11 ? modKey : alphaKey);
+  }
+  // Row 3: Caps + ASDF + 醒目綠 Enter
+  drawKey(11, 63, 26, 14, modKey);
+  for (let col = 0; col < 10; col += 1) {
+    drawKey(39.5 + col * 17.2, 63, 15, 14, alphaKey);
+  }
+  drawKey(212, 63, 33, 14, enterKey);
+
+  // Row 4: Shift + Modifiers + 長空白鍵 + 獨立方向鍵區
+  drawKey(11, 80, 31, 13.5, modKey);
+  drawKey(45, 80, 18, 13.5, modKey);
+  drawKey(66, 80, 18, 13.5, modKey);
+  drawKey(87, 80, 86, 13.5, darkTheme ? '#4A5566' : '#FFFDF9'); // Spacebar
+  drawKey(176, 80, 18, 13.5, modKey);
+  drawKey(197, 80, 15, 13.5, arrowKey);
+  drawKey(214, 80, 15, 13.5, arrowKey);
+  drawKey(231, 80, 15, 13.5, arrowKey);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
   return tex;
 }
 
@@ -221,7 +343,7 @@ function createBoucleFabricTextures() {
 }
 
 /**
- * 超醒目大號職務名牌高解析繪製（512x180，遠看一眼清楚辨識！）
+ * 超清晰高對比大號職務名牌繪製（640x224 無 Mipmap 模糊，雙排高低錯位零遮擋！）
  */
 function drawDeskNameplateCanvas(canvas, { jobTitle, seatNo, isHuman = false, accountName = '' }) {
   const ctx = canvas.getContext('2d');
@@ -231,23 +353,28 @@ function drawDeskNameplateCanvas(canvas, { jobTitle, seatNo, isHuman = false, ac
   ctx.fillStyle = '#FFFDF9';
   ctx.fillRect(0, 0, W, H);
 
-  // 頂部高對比色帶（真人已報到為暖焦糖色，NPC 代理為質感鼠尾草綠）
-  ctx.fillStyle = isHuman ? '#B67B52' : '#567E66';
-  ctx.fillRect(0, 0, W, 52);
+  // 頂部高對比色帶（真人已報到為暖焦糖琥珀，NPC 代理為沉穩松林綠）
+  ctx.fillStyle = isHuman ? '#B56535' : '#2E5E47';
+  ctx.fillRect(0, 0, W, 64);
 
-  ctx.strokeStyle = '#9B7453';
-  ctx.lineWidth = 10;
-  ctx.strokeRect(5, 5, W - 10, H - 10);
+  // 深胡桃木外框＋雅緻香檳金內細線
+  ctx.strokeStyle = '#5C4028';
+  ctx.lineWidth = 12;
+  ctx.strokeRect(6, 6, W - 12, H - 12);
+  ctx.strokeStyle = '#D8B689';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(15, 15, W - 30, H - 30);
 
-  ctx.fillStyle = '#FFFDF9';
-  ctx.font = 'bold 26px "Noto Sans TC", sans-serif';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = 'bold 29px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
   ctx.textAlign = 'center';
   const topLabel = isHuman && accountName ? `${seatNo}・真人 ${accountName}` : `${seatNo}・WEiCiTY_CO`;
-  ctx.fillText(topLabel, W / 2, 36);
+  ctx.fillText(topLabel, W / 2, 43, W - 48);
 
-  ctx.fillStyle = '#2F251E';
-  ctx.font = '900 54px "Noto Sans TC", sans-serif';
-  ctx.fillText(jobTitle || seatNo, W / 2, 134);
+  // 超粗黑高對比職務大字，遠看近看皆銳利清晰！
+  ctx.fillStyle = '#18110C';
+  ctx.font = '900 72px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+  ctx.fillText(jobTitle || seatNo, W / 2, 164, W - 52);
 }
 
 export class FurnitureBuilder {
@@ -407,30 +534,46 @@ export class FurnitureBuilder {
       opacity: 0.88,
     });
     const dividerTrimMat = this._getLambert(0xA6815D);
-    const matLeather = this._getLambert(0xC9B59D);
-    const monitorBezelMat = this._getLambert(0x3B3530);
+    const matLeather = this._getLambert(0xC6B197);
+    const monitorBezelMat = this._getLambert(0x332E2A);
     const monitorStandMat = this._getLambert(0xC8BEB0);
-    const kbBodyMat = this._getLambert(0xEDE4D6);
-    const kbKeysMat = this._getLambert(0x524A44);
-    const mouseMat = this._getLambert(0xD8CBB8);
-    const postMat = this._getLambert(0x9E7A56);
+    const kbBodyMat = this._getLambert(0xEDE4D5);
+    const kbTopMat = new THREE.MeshLambertMaterial({
+      map: createKeyboardTopTexture(false),
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const mouseMat = this._getLambert(0xF4EDE2);
+    const mouseWheelMat = this._getLambert(0x4A423C);
+    const postMat = this._getLambert(0x7E5A3B);
     const penCupMat = this._getLambert(0xECE2D3);
+    const penMatA = this._getLambert(0xD96B52);
+    const penMatB = this._getLambert(0x3B7D9C);
+    const rulerMat = this._getLambert(0xE2B458);
+    const noteCoverMats = [this._getLambert(0x56826B), this._getLambert(0xC97B63), this._getLambert(0x5C7B99)];
+    const notePageMat = this._getLambert(0xFFFDF8);
     const coasterMat = this._getLambert(0xB38C66);
     const glowTex = createGlowDiscTexture();
 
     // 共用工位幾何體快取（避免重複建立 12 套完全相同的 BufferGeometry）
-    const matGeo = new THREE.BoxGeometry(0.84, 0.008, 0.40);
+    const matGeo = new THREE.BoxGeometry(0.86, 0.008, 0.44);
     const mBaseGeo = new THREE.BoxGeometry(0.26, 0.018, 0.16);
     const mNeckGeo = new THREE.BoxGeometry(0.055, 0.18, 0.036);
-    const mBezelGeo = new THREE.BoxGeometry(0.72, 0.42, 0.032);
-    const mScreenGeo = new THREE.PlaneGeometry(0.67, 0.37);
-    const kbGeo = new THREE.BoxGeometry(0.40, 0.022, 0.14);
-    const kbKeysGeo = new THREE.BoxGeometry(0.36, 0.006, 0.105);
-    const mouseGeo = new THREE.BoxGeometry(0.065, 0.022, 0.10);
-    const postGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.20, 8);
-    const signFrameGeo = new THREE.BoxGeometry(0.76, 0.27, 0.03);
-    const signFaceGeo = new THREE.PlaneGeometry(0.72, 0.24);
+    const mBezelGeo = new THREE.BoxGeometry(0.74, 0.43, 0.032);
+    const mScreenGeo = new THREE.PlaneGeometry(0.69, 0.38);
+    const kbGeo = new THREE.BoxGeometry(0.43, 0.020, 0.155);
+    const kbTopGeo = new THREE.PlaneGeometry(0.408, 0.134);
+    const mouseGeo = new THREE.CapsuleGeometry(0.031, 0.044, 5, 8);
+    const wheelGeo = new THREE.BoxGeometry(0.008, 0.012, 0.022);
+    const tallPostGeo = new THREE.CylinderGeometry(0.017, 0.017, 0.56, 8);
+    const shortPostGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.18, 8);
+    const signFrameGeo = new THREE.BoxGeometry(1.02, 0.37, 0.032);
+    const signFaceGeo = new THREE.PlaneGeometry(0.97, 0.33);
     const penCupGeo = new THREE.CylinderGeometry(0.036, 0.032, 0.095, 8);
+    const penGeo = new THREE.CylinderGeometry(0.006, 0.005, 0.13, 6);
+    const noteCoverGeo = new THREE.BoxGeometry(0.16, 0.018, 0.22);
+    const notePageGeo = new THREE.BoxGeometry(0.152, 0.014, 0.212);
     const coasterGeo = new THREE.CylinderGeometry(0.068, 0.068, 0.008, 12);
 
     DESK_ISLANDS.forEach((island) => {
@@ -481,17 +624,17 @@ export class FurnitureBuilder {
         interactLabel: `${seat.jobTitle}桌面（手持咖啡點擊可放桌上空位 ☕）`,
       });
 
-      // 溫潤麂皮桌墊
+      // 溫潤麂皮桌墊（向桌緣延伸涵蓋鍵盤與滑鼠）
       const matMesh = new THREE.Mesh(matGeo, matLeather);
-      matMesh.position.set(-0.04 * dir, 0.78, dir * 0.12);
+      matMesh.position.set(0.02 * dir, 0.779, dir * 0.16);
       station.add(matMesh);
 
-      // 飲品區精緻原木杯墊（精準對應 drinkSpot 鍵盤外空位，視覺更有質感！）
+      // 飲品區精緻原木杯墊（精準對應 drinkSpot 鍵盤外空位）
       const coaster = new THREE.Mesh(coasterGeo, coasterMat);
       coaster.position.set(0.72 * dir, 0.78, dir * 0.18);
       station.add(coaster);
 
-      // 極窄炭灰鋁框寬螢幕
+      // 極窄炭灰鋁框高解析寬螢幕
       const base = new THREE.Mesh(mBaseGeo, monitorStandMat);
       base.position.set(0, 0.785, -dir * 0.16);
       station.add(base);
@@ -509,7 +652,10 @@ export class FurnitureBuilder {
         map: screenTex,
         emissiveMap: screenTex,
         emissive: new THREE.Color(0xFFF3DE),
-        emissiveIntensity: 0.18,
+        emissiveIntensity: 0.20,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
       });
       this.screenMaterials.push(screenMat);
 
@@ -518,61 +664,115 @@ export class FurnitureBuilder {
       if (dir === -1) screen.rotation.y = Math.PI;
       station.add(screen);
 
-      // 精緻雙色機械鍵盤與無線滑鼠
-      const kb = new THREE.Mesh(kbGeo, kbBodyMat);
-      kb.position.set(-0.08 * dir, 0.794, dir * 0.14);
-      station.add(kb);
+      // ===== 真實 75% 雙色機械鍵盤（精準落於 dir * 0.20，與入座打字雙手 100% 接觸！） =====
+      const kbGroup = new THREE.Group();
+      kbGroup.position.set(-0.02 * dir, 0.788, dir * 0.20);
+      if (dir === -1) kbGroup.rotation.y = Math.PI;
 
-      const kbKeys = new THREE.Mesh(kbKeysGeo, kbKeysMat);
-      kbKeys.position.set(-0.08 * dir, 0.807, dir * 0.14);
-      station.add(kbKeys);
+      const kbBody = new THREE.Mesh(kbGeo, kbBodyMat);
+      kbBody.rotation.x = 0.055; // 微傾人體工學腳架角度
+      kbGroup.add(kbBody);
 
-      const mouse = new THREE.Mesh(mouseGeo, mouseMat);
-      mouse.position.set(0.24 * dir, 0.793, dir * 0.15);
-      station.add(mouse);
+      const kbTop = new THREE.Mesh(kbTopGeo, kbTopMat);
+      kbTop.position.set(0, 0.0115, 0);
+      kbTop.rotation.x = -Math.PI / 2 + 0.055;
+      kbGroup.add(kbTop);
+      station.add(kbGroup);
 
-      // ===== 超醒目高質感「懸立式工位職務大名牌」 =====
+      // 圓潤人體工學無線滑鼠＋滾輪細節
+      const mouseGroup = new THREE.Group();
+      mouseGroup.position.set(0.28 * dir, 0.789, dir * 0.20);
+      if (dir === -1) mouseGroup.rotation.y = Math.PI;
+      const mouseBody = new THREE.Mesh(mouseGeo, mouseMat);
+      mouseBody.rotation.x = Math.PI / 2;
+      mouseBody.scale.set(1.0, 1.0, 0.58);
+      mouseGroup.add(mouseBody);
+      const wheel = new THREE.Mesh(wheelGeo, mouseWheelMat);
+      wheel.position.set(0, 0.016, -0.022);
+      mouseGroup.add(wheel);
+      station.add(mouseGroup);
+
+      // ===== 超清晰高低錯位「懸立式工位職務大名牌」（北排高架 Y=1.76、南排前架 Y=1.42，12 席零互擋！） =====
       const npCanvas = document.createElement('canvas');
-      npCanvas.width = 512;
-      npCanvas.height = 180;
+      npCanvas.width = 640;
+      npCanvas.height = 224;
       drawDeskNameplateCanvas(npCanvas, { jobTitle: seat.jobTitle, seatNo: seat.label });
       const npTex = new THREE.CanvasTexture(npCanvas);
       npTex.colorSpace = THREE.SRGBColorSpace;
+      npTex.generateMipmaps = false;
+      npTex.minFilter = THREE.LinearFilter;
+      npTex.magFilter = THREE.LinearFilter;
       this.deskNameplates.set(seat.id, { canvas: npCanvas, tex: npTex });
 
-      [-0.24, 0.24].forEach((px) => {
-        const post = new THREE.Mesh(postGeo, postMat);
-        post.position.set(px, 1.22, -dir * 0.36);
+      const isNorth = seat.side === 'north';
+      const signY = isNorth ? 1.76 : 1.42;
+      const signZ = isNorth ? 0.36 : -0.15;
+
+      [-0.30, 0.30].forEach((px) => {
+        const post = new THREE.Mesh(isNorth ? tallPostGeo : shortPostGeo, postMat);
+        post.position.set(px, isNorth ? 1.38 : 1.29, signZ);
         station.add(post);
       });
 
       const boardMat = new THREE.MeshLambertMaterial({
         map: npTex,
         emissiveMap: npTex,
-        emissive: new THREE.Color(0xFFF7E8),
-        emissiveIntensity: 0.1,
+        emissive: new THREE.Color(0xFFFDF8),
+        emissiveIntensity: 0.22,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
       });
       this.screenMaterials.push(boardMat);
 
+      const signGroup = new THREE.Group();
+      signGroup.position.set(0, signY, signZ);
+      signGroup.rotation.x = -0.11; // 微仰朝向攝影機視角，字體正面銳利不扁平！
+
       const signFrame = new THREE.Mesh(signFrameGeo, postMat);
-      signFrame.position.set(0, 1.41, -dir * 0.36);
-      station.add(signFrame);
+      signGroup.add(signFrame);
 
       const frontFace = new THREE.Mesh(signFaceGeo, boardMat);
-      frontFace.position.set(0, 1.41, -dir * 0.36 + 0.017);
-      station.add(frontFace);
+      frontFace.position.set(0, 0, 0.018);
+      signGroup.add(frontFace);
 
       const backFace = new THREE.Mesh(signFaceGeo, boardMat);
       backFace.rotation.y = Math.PI;
-      backFace.position.set(0, 1.41, -dir * 0.36 - 0.017);
-      station.add(backFace);
+      backFace.position.set(0, 0, -0.018);
+      signGroup.add(backFace);
+      station.add(signGroup);
 
-      // 桌面筆筒（置於遠端不佔飲品空地）
+      // 桌面精緻筆筒＋彩色畫筆／直尺（置於遠端不佔飲品空地）
       const penCup = new THREE.Mesh(penCupGeo, penCupMat);
       penCup.position.set(-0.96 * dir, 0.822, -dir * 0.14);
       station.add(penCup);
 
-      // 精緻小盆栽
+      const pen1 = new THREE.Mesh(penGeo, penMatA);
+      pen1.position.set(-0.97 * dir, 0.865, -dir * 0.13);
+      pen1.rotation.set(0.16, 0, 0.18);
+      station.add(pen1);
+
+      const pen2 = new THREE.Mesh(penGeo, penMatB);
+      pen2.position.set(-0.95 * dir, 0.868, -dir * 0.15);
+      pen2.rotation.set(-0.14, 0, -0.20);
+      station.add(pen2);
+
+      const pen3 = new THREE.Mesh(penGeo, rulerMat);
+      pen3.position.set(-0.96 * dir, 0.872, -dir * 0.14);
+      pen3.rotation.set(0.08, 0, -0.06);
+      station.add(pen3);
+
+      // 桌面精裝文創筆記本
+      const notebook = new THREE.Group();
+      notebook.position.set(-0.56 * dir, 0.784, dir * 0.16);
+      notebook.rotation.y = dir * 0.18;
+      notebook.add(new THREE.Mesh(noteCoverGeo, noteCoverMats[idx % noteCoverMats.length]));
+      const pages = new THREE.Mesh(notePageGeo, notePageMat);
+      pages.position.set(0.004, 0.003, 0);
+      notebook.add(pages);
+      station.add(notebook);
+
+      // 朝氣蓬勃挺拔桌上小盆栽（3 款鮮綠植栽輪替！）
       const miniPlant = this._createMiniDeskPlant(idx);
       miniPlant.position.set(0.88 * dir, 0.775, -dir * 0.20);
       station.add(miniPlant);
@@ -590,31 +790,117 @@ export class FurnitureBuilder {
     });
   }
 
+  /**
+   * 3 款精神飽滿、向上挺拔的精緻桌上盆栽（金邊虎尾蘭／朝氣愛心榕／開花多肉盆栽）
+   */
   _createMiniDeskPlant(variant) {
+    if (!this._plantCache) {
+      this._plantCache = {
+        potCream: this._getLambert(0xF5EDE0),
+        potTerra: this._getLambert(0xD48C6A),
+        potSage: this._getLambert(0xCFE0D4),
+        soilMat: this._getLambert(0x5A3F2E),
+        emeraldMat: new THREE.MeshLambertMaterial({ color: 0x2E8B57, side: THREE.DoubleSide }),
+        freshLimeMat: new THREE.MeshLambertMaterial({ color: 0x62B85B, side: THREE.DoubleSide }),
+        jadeMat: new THREE.MeshLambertMaterial({ color: 0x3D9E72, side: THREE.DoubleSide }),
+        stemMat: this._getLambert(0x438A52),
+        budYellow: this._getLambert(0xFFCC4D),
+        budCoral: this._getLambert(0xF4796B),
+        potGeo: new THREE.CylinderGeometry(0.076, 0.056, 0.115, 10),
+        rimGeo: new THREE.TorusGeometry(0.075, 0.010, 6, 12),
+        soilGeo: new THREE.CylinderGeometry(0.068, 0.068, 0.016, 10),
+        swordGeo: new THREE.ConeGeometry(0.026, 0.22, 5),
+        heartLeafGeo: new THREE.SphereGeometry(0.048, 8, 6),
+        stemGeo: new THREE.CylinderGeometry(0.0055, 0.007, 0.15, 5),
+        succLeafGeo: new THREE.CapsuleGeometry(0.018, 0.042, 4, 6),
+        budGeo: new THREE.SphereGeometry(0.022, 8, 6),
+      };
+    }
+    const pc = this._plantCache;
     const g = new THREE.Group();
-    const pot = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.072, 0.055, 0.11, 8),
-      this._getLambert(variant % 2 === 0 ? 0xEAE0D0 : 0xCFA17E)
-    );
-    pot.position.y = 0.055;
+    const style = variant % 3;
+
+    const potMat = style === 0 ? pc.potCream : style === 1 ? pc.potTerra : pc.potSage;
+    const pot = new THREE.Mesh(pc.potGeo, potMat);
+    pot.position.y = 0.058;
     g.add(pot);
 
-    if (!this._leafMat1) {
-      this._leafMat1 = new THREE.MeshLambertMaterial({ color: 0x568762, side: THREE.DoubleSide });
-      this._leafMat2 = new THREE.MeshLambertMaterial({ color: 0x77A680, side: THREE.DoubleSide });
+    const rim = new THREE.Mesh(pc.rimGeo, potMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.112;
+    g.add(rim);
+
+    const soil = new THREE.Mesh(pc.soilGeo, pc.soilMat);
+    soil.position.y = 0.110;
+    g.add(soil);
+
+    if (style === 0) {
+      // 款式 0：金邊虎尾蘭（6 片向上高聳挺拔劍葉，翠綠配鮮檸綠超有精神！）
+      const blades = [
+        [0, 0.22, 0, 1.0, 1.18, 0.04, 0, 0, pc.emeraldMat],
+        [-0.024, 0.20, 0.016, 0.92, 1.02, 0.12, 0.4, 0.12, pc.freshLimeMat],
+        [0.026, 0.205, 0.014, 0.92, 1.06, 0.11, -0.5, -0.12, pc.emeraldMat],
+        [-0.022, 0.195, -0.020, 0.88, 0.95, -0.13, -0.3, 0.14, pc.jadeMat],
+        [0.024, 0.198, -0.018, 0.90, 0.98, -0.12, 0.4, -0.13, pc.freshLimeMat],
+        [0.0, 0.18, 0.028, 0.82, 0.82, 0.18, 0.1, 0.02, pc.freshLimeMat],
+      ];
+      blades.forEach(([bx, by, bz, sx, sy, rx, ry, rz, mat]) => {
+        const blade = new THREE.Mesh(pc.swordGeo, mat);
+        blade.scale.set(sx, sy, 0.34);
+        blade.position.set(bx, by, bz);
+        blade.rotation.set(rx, ry, rz);
+        g.add(blade);
+      });
+    } else if (style === 1) {
+      // 款式 1：朝氣小琴葉／愛心榕（5 支修長嫩綠直立枝幹托起鮮綠飽滿葉片！）
+      for (let i = 0; i < 5; i += 1) {
+        const a = (i / 5) * Math.PI * 2 + 0.25;
+        const spread = i === 0 ? 0.008 : 0.028;
+        const stemH = i === 0 ? 1.18 : 0.88 + (i % 2) * 0.16;
+        const branch = new THREE.Group();
+        branch.position.set(Math.cos(a) * spread, 0.112, Math.sin(a) * spread);
+        branch.rotation.y = -a;
+        branch.rotation.z = i === 0 ? 0.04 : -0.18;
+
+        const stem = new THREE.Mesh(pc.stemGeo, pc.stemMat);
+        stem.scale.y = stemH;
+        stem.position.y = 0.075 * stemH;
+        branch.add(stem);
+
+        const leaf = new THREE.Mesh(pc.heartLeafGeo, i % 2 === 0 ? pc.freshLimeMat : pc.emeraldMat);
+        leaf.scale.set(1.05, 0.28, 1.28);
+        leaf.position.set(0.01, 0.15 * stemH, 0);
+        leaf.rotation.set(0.12, 0, -0.26);
+        branch.add(leaf);
+        g.add(branch);
+      }
+    } else {
+      // 款式 2：開花朝氣多肉盆栽（向上聚攏翠玉蓮座＋2 朵暖陽黃與珊瑚粉小花苞！）
+      for (let i = 0; i < 7; i += 1) {
+        const a = (i / 7) * Math.PI * 2;
+        const petal = new THREE.Mesh(pc.succLeafGeo, i % 2 === 0 ? pc.jadeMat : pc.freshLimeMat);
+        petal.position.set(Math.cos(a) * 0.034, 0.142, Math.sin(a) * 0.034);
+        petal.rotation.y = -a + Math.PI / 2;
+        petal.rotation.x = -0.45; // 葉尖精神昂揚斜向上！
+        g.add(petal);
+      }
+      [
+        [-0.014, 0.235, 0.008, 0.08, pc.budYellow],
+        [0.018, 0.215, -0.010, -0.10, pc.budCoral],
+      ].forEach(([fx, fy, fz, tiltZ, budMat]) => {
+        const stalk = new THREE.Mesh(pc.stemGeo, pc.stemMat);
+        stalk.scale.set(0.8, 0.78, 0.8);
+        stalk.position.set(fx * 0.6, fy - 0.055, fz * 0.6);
+        stalk.rotation.z = tiltZ;
+        g.add(stalk);
+
+        const bud = new THREE.Mesh(pc.budGeo, budMat);
+        bud.scale.set(1.0, 1.18, 1.0);
+        bud.position.set(fx, fy, fz);
+        g.add(bud);
+      });
     }
 
-    for (let i = 0; i < 5; i += 1) {
-      const a = (i / 5) * Math.PI * 2;
-      const h = new THREE.Group();
-      h.position.set(Math.cos(a) * 0.03, 0.125, Math.sin(a) * 0.03);
-      h.rotation.y = -a + Math.PI / 2;
-      const blade = new THREE.Mesh(this._sharedPlantGeo, i % 2 === 0 ? this._leafMat1 : this._leafMat2);
-      blade.scale.set(0.7, 0.35, 1.32);
-      blade.rotation.x = 0.55;
-      h.add(blade);
-      g.add(h);
-    }
     return g;
   }
 
@@ -959,16 +1245,23 @@ export class FurnitureBuilder {
     miniPc.position.set(-0.46, 0.008, 0.04);
     g.add(miniPc);
 
-    // ===== 3. 無線鋁框低軸鍵盤與人體工學滑鼠 =====
-    const kb = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.016, 0.125), brushedSilverMat);
-    kb.position.set(0.02, 0.016, 0.13);
+    // ===== 3. 無線鋁框真實鍵帽低軸鍵盤與人體工學滑鼠 =====
+    if (!this._darkKbTopMat) {
+      this._darkKbTopMat = new THREE.MeshLambertMaterial({ map: createKeyboardTopTexture(true) });
+    }
+    const kb = new THREE.Mesh(new THREE.BoxGeometry(0.39, 0.016, 0.138), brushedSilverMat);
+    kb.position.set(0.02, 0.016, 0.14);
+    kb.rotation.x = 0.05;
     g.add(kb);
-    const kbKeys = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.006, 0.095), darkTitaniumMat);
-    kbKeys.position.set(0.02, 0.026, 0.13);
+    const kbKeys = new THREE.Mesh(new THREE.PlaneGeometry(0.372, 0.122), this._darkKbTopMat);
+    kbKeys.position.set(0.02, 0.0255, 0.14);
+    kbKeys.rotation.x = -Math.PI / 2 + 0.05;
     g.add(kbKeys);
 
-    const mouse = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.02, 0.098), darkTitaniumMat);
-    mouse.position.set(0.27, 0.018, 0.14);
+    const mouse = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.042, 5, 8), darkTitaniumMat);
+    mouse.rotation.x = Math.PI / 2;
+    mouse.scale.set(1, 1, 0.58);
+    mouse.position.set(0.28, 0.018, 0.145);
     g.add(mouse);
 
     // 單一高效點擊感應盒（點擊弧形螢幕或 Mini PC 皆可開啟超級電腦中樞！）
@@ -982,20 +1275,27 @@ export class FurnitureBuilder {
 
   _createDecorativeLaptop() {
     if (!this._laptopCache) {
+      if (!this._darkKbTopMat) {
+        this._darkKbTopMat = new THREE.MeshLambertMaterial({ map: createKeyboardTopTexture(true) });
+      }
+      const scrTex = createMonitorScreenTexture(2);
       const scrMat = new THREE.MeshLambertMaterial({
-        color: 0xFAF6EE,
+        map: scrTex,
+        emissiveMap: scrTex,
         emissive: new THREE.Color(0xFFF3D8),
-        emissiveIntensity: 0.24,
+        emissiveIntensity: 0.22,
       });
       this.screenMaterials.push(scrMat);
       this._laptopCache = {
         bodyMat: this._getLambert(0xEAE2D6),
-        kbMat: this._getLambert(0x524A44),
+        trackpadMat: this._getLambert(0xD8CEC0),
+        kbMat: this._darkKbTopMat,
         scrMat,
-        baseGeo: new THREE.BoxGeometry(0.35, 0.016, 0.24),
-        kbGeo: new THREE.BoxGeometry(0.28, 0.004, 0.11),
-        lidGeo: new THREE.BoxGeometry(0.35, 0.23, 0.013),
-        scrGeo: new THREE.PlaneGeometry(0.32, 0.195),
+        baseGeo: new THREE.BoxGeometry(0.36, 0.016, 0.245),
+        kbGeo: new THREE.PlaneGeometry(0.31, 0.115),
+        tpGeo: new THREE.PlaneGeometry(0.10, 0.062),
+        lidGeo: new THREE.BoxGeometry(0.36, 0.235, 0.013),
+        scrGeo: new THREE.PlaneGeometry(0.33, 0.205),
       };
     }
     const lc = this._laptopCache;
@@ -1005,17 +1305,23 @@ export class FurnitureBuilder {
     g.add(base);
 
     const kb = new THREE.Mesh(lc.kbGeo, lc.kbMat);
-    kb.position.set(0, 0.017, -0.02);
+    kb.rotation.x = -Math.PI / 2;
+    kb.position.set(0, 0.017, -0.032);
     g.add(kb);
 
+    const tp = new THREE.Mesh(lc.tpGeo, lc.trackpadMat);
+    tp.rotation.x = -Math.PI / 2;
+    tp.position.set(0, 0.017, 0.072);
+    g.add(tp);
+
     const lid = new THREE.Mesh(lc.lidGeo, lc.bodyMat);
-    lid.position.set(0, 0.12, -0.116);
-    lid.rotation.x = -0.2;
+    lid.position.set(0, 0.122, -0.118);
+    lid.rotation.x = -0.22;
     g.add(lid);
 
     const scr = new THREE.Mesh(lc.scrGeo, lc.scrMat);
-    scr.position.set(0, 0.12, -0.107);
-    scr.rotation.x = -0.2;
+    scr.position.set(0, 0.122, -0.109);
+    scr.rotation.x = -0.22;
     g.add(scr);
     return g;
   }
@@ -1894,14 +2200,15 @@ export class FurnitureBuilder {
   }
 
   _updateNightEmissives(t) {
+    // 夜間柔和暖光檯燈與螢幕自發光，與白天維持相近舒適亮度、絕不過曝反白！
     this.lampGlowMaterials.forEach((mat) => {
-      mat.emissiveIntensity = THREE.MathUtils.lerp(0.06, 1.35, t);
+      mat.emissiveIntensity = THREE.MathUtils.lerp(0.06, 0.62, t);
     });
     this.lampPoolMeshes.forEach((mat) => {
-      mat.opacity = THREE.MathUtils.lerp(0, 0.72, t);
+      mat.opacity = THREE.MathUtils.lerp(0, 0.22, t);
     });
     this.screenMaterials.forEach((mat) => {
-      mat.emissiveIntensity = THREE.MathUtils.lerp(0.16, 0.56, t);
+      mat.emissiveIntensity = THREE.MathUtils.lerp(0.20, 0.34, t);
     });
   }
 

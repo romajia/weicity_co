@@ -25,35 +25,44 @@ export class SoundManager {
   }
 
   ensureContext() {
-    if (!this.ctx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return false;
-      this.ctx = new AudioCtx({ latencyHint: 'playback' });
+    try {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return false;
+        try {
+          this.ctx = new AudioCtx({ latencyHint: 'playback' });
+        } catch {
+          this.ctx = new AudioCtx();
+        }
 
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.muted ? 0 : 0.85;
-      this.masterGain.connect(this.ctx.destination);
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = this.muted ? 0 : 0.85;
+        this.masterGain.connect(this.ctx.destination);
 
-      this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.value = 0.5;
-      this.sfxGain.connect(this.masterGain);
+        this.sfxGain = this.ctx.createGain();
+        this.sfxGain.gain.value = 0.5;
+        this.sfxGain.connect(this.masterGain);
 
-      // 預先建立 0.45 秒共用濾波噪音快取（供倒咖啡與洗手音效共用，零執行期記憶體分配）
-      const len = Math.floor(this.ctx.sampleRate * 0.45);
-      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-      const ch = buf.getChannelData(0);
-      let last = 0;
-      for (let i = 0; i < len; i += 1) {
-        const w = Math.random() * 2 - 1;
-        last = (last + 0.12 * w) / 1.12;
-        ch[i] = last * 1.4;
+        // 預先建立 0.45 秒共用濾波噪音快取（供倒咖啡與洗手音效共用，零執行期記憶體分配）
+        const len = Math.floor(this.ctx.sampleRate * 0.45);
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const ch = buf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < len; i += 1) {
+          const w = Math.random() * 2 - 1;
+          last = (last + 0.12 * w) / 1.12;
+          ch[i] = last * 1.4;
+        }
+        this.sharedNoiseBuffer = buf;
       }
-      this.sharedNoiseBuffer = buf;
+      if (this.ctx.state === 'suspended' && !document.hidden) {
+        this.ctx.resume().catch(() => {});
+      }
+      return true;
+    } catch (err) {
+      console.warn('[SoundManager] 行動端音訊初始化略過：', err);
+      return false;
     }
-    if (this.ctx.state === 'suspended' && !document.hidden) {
-      this.ctx.resume().catch(() => {});
-    }
-    return true;
   }
 
   _ensureBgmAudio() {
