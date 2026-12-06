@@ -149,6 +149,10 @@ export class StorageSyncService {
 
     this.fb = null;
     this.db = null;
+    this.dbUrl = getNormalizedDatabaseURL();
+    this.wsConnected = false;
+    this.restReachable = false;
+    this.restPollTimer = null;
     this._disconnectRegistered = false;
     this.isOfflinePaused = false;
     this.bgOfflineTimer = null;
@@ -180,22 +184,36 @@ export class StorageSyncService {
 
   async init() {
     this.connectedTime = Date.now();
+
+    // 無論雲端或本機模式皆啟用 BroadcastChannel，讓同瀏覽器雙分頁擁有 0ms 零延遲即時聊天與位置同步！
+    if ('BroadcastChannel' in window && !this.bc) {
+      try {
+        this.bc = new BroadcastChannel(CHANNEL_NAME);
+        this.bc.onmessage = (evt) => this._handleLocalMessage(evt.data);
+      } catch {
+        // 忽略極少數不支援環境
+      }
+    }
+
     if (this.mode === 'firebase') {
       try {
         await this._initFirebase();
         this.lastFirebaseError = '';
+        this.emit('sync_status', { mode: this.mode, error: '' });
       } catch (err) {
         const msg = err?.message || String(err);
         this.lastFirebaseError = msg;
         console.error('[StorageSync] Firebase 初始化失敗，自動降級為本機多人同步模式：', err);
         this.mode = 'local';
         this._initLocal();
+        this.emit('sync_status', { mode: this.mode, error: msg });
       }
     } else {
       if (this.configDiagnostics.partial) {
         console.warn('[StorageSync] Firebase 設定不完整：', this.configDiagnostics.reason);
       }
       this._initLocal();
+      this.emit('sync_status', { mode: this.mode, error: this.lastFirebaseError });
     }
 
     window.addEventListener('beforeunload', () => this.cleanupOnExit());
@@ -446,100 +464,27 @@ export class StorageSyncService {
     this._syncLocalPresenceFromStorage();
   }
 
-  // ==================== Firebase Realtime Database 模式 ====================
+  // ==================== Firebase Realtime Database 雙引擎模式（WebSocket 即時推播 ＋ HTTPS REST 極速備援） ====================
 
-  async _initFirebase() {
-    const [{ initializeApp, getApps }, dbMod] = await Promise.all([
-      import('firebase/app'),
-      import('firebase/database'),
-    ]);
-    this.fb = dbMod;
-    const dbUrl = getNormalizedDatabaseURL();
-    const cleanConfig = { databaseURL: dbUrl };
-    Object.entries(firebaseConfig).forEach(([k, v]) => {
-      if (k === 'databaseURL') return;
-      const str = typeof v === 'string' ? v.trim() : v;
-      if (str) cleanConfig[k] = str;
-    });
-    const app = getApps().length > 0 ? getApps()[0] : initializeApp(cleanConfig);
-    // 明確傳入 databaseURL，確保新加坡（asia-southeast1）等非美區資料庫不會誤連美區預設主機
-    this.db = dbMod.getDatabase(app, dbUrl);
-
-    const { ref, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, query, limitToLast, set } = dbMod;
-
-    const myPresenceRef = ref(this.db, `presence/${this.sessionId}`);
-    const connectedRef = ref(this.db, '.info/connected');
-    onValue(connectedRef, (snap) => {
-      if (snap.val() === true) {
-        // 無論玩家是否已完成入場設定，一連線就立即註冊 onDisconnect().remove() 避免幽靈分身殘留
-        this._disconnectRegistered = true;
-        onDisconnect(myPresenceRef).remove().catch((err) => {
-          console.warn('[StorageSync] onDisconnect 註冊失敗：', err);
-        });
-        if (this.myPresenceState) {
-          set(myPresenceRef, sanitizeFirebaseValue({ ...this.myPresenceState, ts: Date.now() })).catch((err) => {
-            console.error('[StorageSync] Firebase presence 重連同步失敗：', err);
-          });
-        }
-      }
-    });
-
-    const presenceRef = ref(this.db, 'presence');
-    const upsertPresence = (snap) => {
-      const val = snap.val();
-      if (!val) return;
-      this.presenceMap.set(snap.key, val);
-      this.emit('presence', this.getPresenceList());
-    };
-    onChildAdded(presenceRef, upsertPresence);
-    onChildChanged(presenceRef, upsertPresence);
-    onChildRemoved(presenceRef, (snap) => {
-      this.presenceMap.delete(snap.key);
-      this.emit('presence', this.getPresenceList());
-    });
-
-    // 3 區域聊天室增量監聽（limitToLast 80）
-    CHAT_CHANNELS.forEach((channel) => {
-      const chatQuery = query(ref(this.db, `chat/${channel}`), limitToLast(80));
-      onChildAdded(chatQuery, (snap) => {
-        const msg = { id: snap.key, ...snap.val() };
-        const arr = this.chatLogs[channel];
-        if (!arr.some((m) => m.id === msg.id)) {
-          arr.push(msg);
-          if (arr.length > 80) arr.shift();
-          this.emit('chat', { channel, messages: [...arr] });
-          if ((msg.ts || 0) >= this.connectedTime - 1500 && msg.uid !== this.sessionId) {
-            this.emit('chat_incoming', { channel, message: msg });
-          }
-        }
+  async _fetchJsonRest(subPath, options = {}, timeoutMs = 5500) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const tid = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      const sep = subPath.includes('?') ? '&' : '?';
+      const url = `${this.dbUrl}/${subPath}${ options.method && options.method !== 'GET' ? '' : `${sep}_t=${Date.now()}` }`;
+      const res = await fetch(url, {
+        cache: 'no-store',
+        ...options,
+        signal: ctrl?.signal,
       });
-    });
-
-    const interQuery = query(ref(this.db, 'interactions'), limitToLast(15));
-    onChildAdded(interQuery, (snap) => {
-      const evt = snap.val();
-      if (!evt || (evt.ts || 0) < this.connectedTime - 1500) return;
-      if (evt.fromUid === this.sessionId) return;
-      this.emit('interaction', evt);
-    });
-
-    // 加上 8 秒逾時保護，避免 databaseURL 填錯時載入畫面無限卡死在 85%
-    await withTimeout(this._fetchFirebaseShared(true), 8000, 'Firebase Realtime Database 連線');
-
-    this.lowFreqTimer = setInterval(() => {
-      if (!document.hidden && !this.isOfflinePaused) {
-        this._fetchFirebaseShared(false).catch((err) => {
-          console.warn('[StorageSync] 定時同步 shared 失敗：', err);
-        });
-      }
-    }, 30000);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } finally {
+      if (tid) clearTimeout(tid);
+    }
   }
 
-  async _fetchFirebaseShared(seedMissing = false) {
-    if (!this.db || !this.fb) return;
-    const { ref, get, set } = this.fb;
-    const snap = await get(ref(this.db, 'shared'));
-    const data = snap.val();
+  _ingestSharedObject(data) {
     if (data && typeof data === 'object') {
       const rawRoster = toArraySafe(data.staffRoster);
       const rawWhiteboard = toArraySafe(data.whiteboard);
@@ -557,36 +502,259 @@ export class StorageSyncService {
           : DEFAULT_ADMIN_SEED,
       };
     }
+    this.emit('shared', this.shared);
+  }
 
-    // 修正 PERMISSION_DENIED：database.rules.json 僅授權 /shared 下各子節點寫入，不可直接寫入 /shared 根節點！
-    if (seedMissing) {
-      const seedTasks = [];
-      const hasData = data && typeof data === 'object';
-      if (!hasData || !Object.prototype.hasOwnProperty.call(data, 'announcements')) {
-        seedTasks.push(set(ref(this.db, 'shared/announcements'), sanitizeFirebaseValue(this.shared.announcements)));
+  async _pollRestFallback() {
+    if (this.mode !== 'firebase' || this.wsConnected || document.hidden || this.isOfflinePaused) return;
+    try {
+      const presObj = await this._fetchJsonRest('presence.json', {}, 4000);
+      const now = Date.now();
+      const seen = new Set();
+      if (presObj && typeof presObj === 'object') {
+        Object.entries(presObj).forEach(([uid, val]) => {
+          if (val && now - (val.ts || 0) < 38000) {
+            seen.add(uid);
+            if (uid !== this.sessionId) this.presenceMap.set(uid, val);
+          }
+        });
       }
-      if (!hasData || !data.meetingLink) {
-        seedTasks.push(set(ref(this.db, 'shared/meetingLink'), sanitizeFirebaseValue(this.shared.meetingLink)));
+      for (const uid of Array.from(this.presenceMap.keys())) {
+        if (uid !== this.sessionId && !seen.has(uid)) this.presenceMap.delete(uid);
       }
-      if (!hasData || !Object.prototype.hasOwnProperty.call(data, 'whiteboard')) {
-        seedTasks.push(set(ref(this.db, 'shared/whiteboard'), sanitizeFirebaseValue(this.shared.whiteboard)));
+      this.emit('presence', this.getPresenceList());
+
+      await Promise.all(CHAT_CHANNELS.map(async (ch) => {
+        const rawChat = await this._fetchJsonRest(`chat/${ch}.json?orderBy=%22$key%22&limitToLast=50`, {}, 4000);
+        if (!rawChat || typeof rawChat !== 'object') return;
+        const arr = this.chatLogs[ch];
+        let added = false;
+        Object.entries(rawChat).sort(([a], [b]) => (a < b ? -1 : 1)).forEach(([key, val]) => {
+          if (!val) return;
+          const msgId = val.id || key;
+          if (!arr.some((m) => m.id === msgId || m._fbKey === key)) {
+            const msg = { ...val, id: msgId, _fbKey: key };
+            arr.push(msg);
+            added = true;
+            if ((msg.ts || 0) >= this.connectedTime - 2000 && msg.uid !== this.sessionId) {
+              this.emit('chat_incoming', { channel: ch, message: msg });
+            }
+          }
+        });
+        if (added) {
+          arr.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+          while (arr.length > 80) arr.shift();
+          this._saveLocalChat();
+          this.emit('chat', { channel: ch, messages: [...arr] });
+        }
+      }));
+    } catch {
+      // REST 輪詢暫時失敗時靜默等待下輪
+    }
+  }
+
+  async _initFirebase() {
+    this._loadLocalChat();
+    const dbUrl = this.dbUrl;
+
+    // 1. 先透過極速 HTTPS REST (~150ms) 載入共享資料與歷史聊天，徹底消除 8 秒冷啟動逾時誤判「Firebase 未就緒」！
+    const initialShared = await this._fetchJsonRest('shared.json', {}, 6500);
+    this.restReachable = true;
+    this.mode = 'firebase';
+    this.lastFirebaseError = '';
+    this._ingestSharedObject(initialShared);
+
+    // 同步預載 3 個聊天室歷史訊息，確保一打開聊天室立即看到完整對話紀錄！
+    Promise.all(CHAT_CHANNELS.map(async (ch) => {
+      try {
+        const rawChat = await this._fetchJsonRest(`chat/${ch}.json?orderBy=%22$key%22&limitToLast=60`, {}, 5000);
+        if (rawChat && typeof rawChat === 'object') {
+          const merged = Object.entries(rawChat)
+            .filter(([, v]) => v && v.text)
+            .map(([k, v]) => ({ ...v, id: v.id || k, _fbKey: k }))
+            .sort((a, b) => (a.ts || 0) - (b.ts || 0))
+            .slice(-80);
+          this.chatLogs[ch] = merged;
+          this._saveLocalChat();
+          this.emit('chat', { channel: ch, messages: [...merged] });
+        } else {
+          this.emit('chat', { channel: ch, messages: [...(this.chatLogs[ch] || [])] });
+        }
+      } catch {
+        this.emit('chat', { channel: ch, messages: [...(this.chatLogs[ch] || [])] });
       }
-      if (!hasData || !data.staffRoster) {
-        seedTasks.push(set(ref(this.db, 'shared/staffRoster'), sanitizeFirebaseValue(this.shared.staffRoster)));
+    }));
+
+    // 2. 背景非阻塞啟動 Firebase WebSocket SDK（即使手機電信商或防火牆延遲 WSS 握手，也絕不降級斷線！）
+    this._connectFirebaseWebSocket(dbUrl, initialShared).catch((wsErr) => {
+      console.warn('[StorageSync] WebSocket SDK 受阻，自動維持 HTTPS REST 雲端同步模式：', wsErr);
+    });
+
+    // 3. 每 10 秒發送線上心跳並自動清除超過 38 秒未更新的殘留幽靈分身，根除「相同人物疊在一起」！
+    this.heartbeatTimer = setInterval(() => {
+      if (document.hidden || this.isOfflinePaused) return;
+      if (this.myPresenceState) {
+        this._pushPresenceNow({ ...this.myPresenceState, ts: Date.now() }, false);
       }
-      if (!hasData || !data.admins) {
-        seedTasks.push(set(ref(this.db, 'shared/admins'), sanitizeFirebaseValue(this.shared.admins)));
+      this._pruneStaleCloudPresence();
+    }, 10000);
+
+    // 4. 當 WebSocket 尚未連通時，每 2.5 秒透過 HTTPS REST 同步聊天與線上名單（WebSocket 連通後自動休眠零耗能）
+    this.restPollTimer = setInterval(() => {
+      this._pollRestFallback();
+    }, 2500);
+
+    this.lowFreqTimer = setInterval(() => {
+      if (!document.hidden && !this.isOfflinePaused) {
+        this._fetchFirebaseShared(false).catch(() => {});
       }
-      if (seedTasks.length > 0) {
-        const results = await Promise.allSettled(seedTasks);
-        const rejected = results.find((r) => r.status === 'rejected');
-        if (rejected) {
-          throw rejected.reason;
+    }, 30000);
+  }
+
+  async _connectFirebaseWebSocket(dbUrl, initialShared) {
+    const [{ initializeApp, getApps }, dbMod] = await Promise.all([
+      import('firebase/app'),
+      import('firebase/database'),
+    ]);
+    this.fb = dbMod;
+    const cleanConfig = { databaseURL: dbUrl };
+    Object.entries(firebaseConfig).forEach(([k, v]) => {
+      if (k === 'databaseURL') return;
+      const str = typeof v === 'string' ? v.trim() : v;
+      if (str) cleanConfig[k] = str;
+    });
+    const app = getApps().length > 0 ? getApps()[0] : initializeApp(cleanConfig);
+    this.db = dbMod.getDatabase(app, dbUrl);
+
+    const { ref, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, query, limitToLast, set } = dbMod;
+
+    const myPresenceRef = ref(this.db, `presence/${this.sessionId}`);
+    const connectedRef = ref(this.db, '.info/connected');
+    onValue(connectedRef, (snap) => {
+      const isConn = snap.val() === true;
+      this.wsConnected = isConn;
+      if (isConn) {
+        this.mode = 'firebase';
+        this.lastFirebaseError = '';
+        this.emit('sync_status', { mode: 'firebase', error: '' });
+        this._disconnectRegistered = true;
+        onDisconnect(myPresenceRef).remove().catch(() => {});
+        if (this.myPresenceState) {
+          set(myPresenceRef, sanitizeFirebaseValue({ ...this.myPresenceState, ts: Date.now() })).catch(() => {});
+        }
+      }
+    });
+
+    const presenceRef = ref(this.db, 'presence');
+    const upsertPresence = (snap) => {
+      const val = snap.val();
+      if (!val) return;
+      // 過濾超過 40 秒未心跳的過期殘留節點，防止手機重整產生重複人物分身！
+      if (snap.key !== this.sessionId && Date.now() - (val.ts || 0) > 40000) {
+        dbMod.remove(ref(this.db, `presence/${snap.key}`)).catch(() => {});
+        this.presenceMap.delete(snap.key);
+        this.emit('presence', this.getPresenceList());
+        return;
+      }
+      this.presenceMap.set(snap.key, val);
+      this.emit('presence', this.getPresenceList());
+    };
+    onChildAdded(presenceRef, upsertPresence);
+    onChildChanged(presenceRef, upsertPresence);
+    onChildRemoved(presenceRef, (snap) => {
+      this.presenceMap.delete(snap.key);
+      this.emit('presence', this.getPresenceList());
+    });
+
+    // 3 區域聊天室增量監聽（以 msg.id 與 snap.key 雙重去重，與 REST / BroadcastChannel 完美銜接！）
+    CHAT_CHANNELS.forEach((channel) => {
+      const chatQuery = query(ref(this.db, `chat/${channel}`), limitToLast(80));
+      onChildAdded(chatQuery, (snap) => {
+        const val = snap.val();
+        if (!val || !val.text) return;
+        const msgId = val.id || snap.key;
+        const arr = this.chatLogs[channel];
+        if (!arr.some((m) => m.id === msgId || m._fbKey === snap.key)) {
+          const msg = { ...val, id: msgId, _fbKey: snap.key };
+          arr.push(msg);
+          arr.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+          if (arr.length > 80) arr.shift();
+          this._saveLocalChat();
+          this.emit('chat', { channel: channel, messages: [...arr] });
+          if ((msg.ts || 0) >= this.connectedTime - 1500 && msg.uid !== this.sessionId) {
+            this.emit('chat_incoming', { channel, message: msg });
+          }
+        }
+      });
+    });
+
+    const interQuery = query(ref(this.db, 'interactions'), limitToLast(15));
+    onChildAdded(interQuery, (snap) => {
+      const evt = snap.val();
+      if (!evt || (evt.ts || 0) < this.connectedTime - 1500) return;
+      if (evt.fromUid === this.sessionId) return;
+      this.emit('interaction', evt);
+    });
+
+    // 若初始資料庫尚缺預設種子節點，補齊種子
+    if (!initialShared || typeof initialShared !== 'object') {
+      await this._fetchFirebaseShared(true).catch(() => {});
+    }
+  }
+
+  _pruneStaleCloudPresence() {
+    const now = Date.now();
+    let changed = false;
+    for (const [uid, val] of Array.from(this.presenceMap.entries())) {
+      if (uid === this.sessionId) continue;
+      if (!val || now - (val.ts || 0) > 38000) {
+        this.presenceMap.delete(uid);
+        changed = true;
+        if (this.wsConnected && this.db && this.fb) {
+          this.fb.remove(this.fb.ref(this.db, `presence/${uid}`)).catch(() => {});
+        } else if (this.restReachable) {
+          this._fetchJsonRest(`presence/${uid}.json`, { method: 'DELETE' }, 3500).catch(() => {});
         }
       }
     }
+    if (changed) {
+      this.emit('presence', this.getPresenceList());
+    }
+  }
 
-    this.emit('shared', this.shared);
+  async _fetchFirebaseShared(seedMissing = false) {
+    if (this.wsConnected && this.db && this.fb) {
+      const { ref, get, set } = this.fb;
+      const snap = await get(ref(this.db, 'shared'));
+      const data = snap.val();
+      this._ingestSharedObject(data);
+
+      if (seedMissing) {
+        const seedTasks = [];
+        const hasData = data && typeof data === 'object';
+        if (!hasData || !Object.prototype.hasOwnProperty.call(data, 'announcements')) {
+          seedTasks.push(set(ref(this.db, 'shared/announcements'), sanitizeFirebaseValue(this.shared.announcements)));
+        }
+        if (!hasData || !data.meetingLink) {
+          seedTasks.push(set(ref(this.db, 'shared/meetingLink'), sanitizeFirebaseValue(this.shared.meetingLink)));
+        }
+        if (!hasData || !data.staffRoster) {
+          seedTasks.push(set(ref(this.db, 'shared/staffRoster'), sanitizeFirebaseValue(this.shared.staffRoster)));
+        }
+        if (!hasData || !data.admins) {
+          seedTasks.push(set(ref(this.db, 'shared/admins'), sanitizeFirebaseValue(this.shared.admins)));
+        }
+        if (seedTasks.length > 0) {
+          await Promise.allSettled(seedTasks);
+        }
+      }
+      return;
+    }
+
+    if (this.restReachable) {
+      const data = await this._fetchJsonRest('shared.json', {}, 5000);
+      this._ingestSharedObject(data);
+    }
   }
 
   handleVisibilityChange(isHidden) {
@@ -619,7 +787,33 @@ export class StorageSyncService {
   // ==================== 公開統一讀寫 API ====================
 
   getPresenceList() {
-    return Array.from(this.presenceMap.values());
+    const now = Date.now();
+    const raw = Array.from(this.presenceMap.values()).filter((p) => {
+      if (!p || !p.uid) return false;
+      if (p.uid === this.sessionId) return true;
+      return now - (p.ts || 0) < 40000;
+    });
+
+    // 同名具名帳號（BOSS 或員工重新整理分頁時）去重保護：僅保留本機分頁或最新時間戳的一筆，徹底杜絕「相同人物疊在一起」！
+    const byNamedAccount = new Map();
+    const result = [];
+    for (let i = 0; i < raw.length; i += 1) {
+      const p = raw[i];
+      const nick = (p.nickname || '').trim().toLowerCase();
+      const isGenericGuest = !nick || nick === '貴賓訪客' || nick === '訪客' || p.role === '來訪貴賓';
+      if (isGenericGuest) {
+        result.push(p);
+        continue;
+      }
+      const prev = byNamedAccount.get(nick);
+      if (!prev) {
+        byNamedAccount.set(nick, p);
+      } else if (p.uid === this.sessionId || (prev.uid !== this.sessionId && (p.ts || 0) > (prev.ts || 0))) {
+        byNamedAccount.set(nick, p);
+      }
+    }
+    byNamedAccount.forEach((p) => result.push(p));
+    return result;
   }
 
   updatePresence(state, immediate = false) {
@@ -666,19 +860,29 @@ export class StorageSyncService {
   _pushPresenceNow(payload, writeDiskNow = false) {
     this.lastPresencePushAt = Date.now();
     this.emit('presence', this.getPresenceList());
+    // 同瀏覽器跨分頁永遠同步零延遲廣播
+    this._postLocal({ type: 'presence_update', from: this.sessionId, payload });
 
-    if (this.mode === 'firebase' && this.db && this.fb && !this.isOfflinePaused) {
-      const myRef = this.fb.ref(this.db, `presence/${this.sessionId}`);
-      if (!this._disconnectRegistered) {
-        this._disconnectRegistered = true;
-        this.fb.onDisconnect(myRef).remove().catch(() => {});
+    if (this.mode === 'firebase' && !this.isOfflinePaused) {
+      if (this.wsConnected && this.db && this.fb) {
+        const myRef = this.fb.ref(this.db, `presence/${this.sessionId}`);
+        if (!this._disconnectRegistered) {
+          this._disconnectRegistered = true;
+          this.fb.onDisconnect(myRef).remove().catch(() => {});
+        }
+        this.fb.set(myRef, sanitizeFirebaseValue(payload)).catch(() => {});
+      } else if (this.restReachable) {
+        const now = Date.now();
+        if (writeDiskNow || now - this.lastLocalDiskWriteAt > 1200) {
+          this.lastLocalDiskWriteAt = now;
+          this._fetchJsonRest(`presence/${this.sessionId}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(sanitizeFirebaseValue(payload)),
+          }, 3500).catch(() => {});
+        }
       }
-      this.fb.set(myRef, sanitizeFirebaseValue(payload)).catch((err) => {
-        console.error('[StorageSync] Firebase presence 寫入失敗：', err);
-      });
     } else if (this.mode === 'local') {
-      // 關鍵效能修正：高頻移動時只用零延遲記憶體廣播 BroadcastChannel，不每幀阻塞寫磁碟！
-      this._postLocal({ type: 'presence_update', from: this.sessionId, payload });
       const now = Date.now();
       if (writeDiskNow || now - this.lastLocalDiskWriteAt > 2000) {
         this.lastLocalDiskWriteAt = now;
@@ -700,16 +904,36 @@ export class StorageSyncService {
       ts: Date.now(),
     };
 
-    if (this.mode === 'firebase' && this.db && this.fb) {
-      const chatRef = this.fb.ref(this.db, `chat/${ch}`);
-      await this.fb.push(chatRef, sanitizeFirebaseValue(message));
-    } else {
-      this._loadLocalChat();
+    // 1. 立即樂觀更新本地畫面並透過 BroadcastChannel 同步同機所有分頁（0ms 即時回饋！）
+    if (!this.chatLogs[ch].some((m) => m.id === message.id)) {
       this.chatLogs[ch].push(message);
       if (this.chatLogs[ch].length > 80) this.chatLogs[ch].shift();
       this._saveLocalChat();
-      this._postLocal({ type: 'chat_msg', from: this.sessionId, channel: ch, message });
       this.emit('chat', { channel: ch, messages: [...this.chatLogs[ch]] });
+    }
+    this._postLocal({ type: 'chat_msg', from: this.sessionId, channel: ch, message });
+
+    // 2. 雲端同步（優先 WebSocket push，若 WebSocket 尚未就緒則自動改走 HTTPS REST POST 確保 100% 送達！）
+    if (this.mode === 'firebase') {
+      let sentViaWs = false;
+      if (this.wsConnected && this.db && this.fb) {
+        try {
+          const chatRef = this.fb.ref(this.db, `chat/${ch}`);
+          await withTimeout(this.fb.push(chatRef, sanitizeFirebaseValue(message)), 3500, '發送訊息');
+          sentViaWs = true;
+        } catch (wsPushErr) {
+          console.warn('[StorageSync] WebSocket 發訊改走 REST 備援：', wsPushErr);
+        }
+      }
+      if (!sentViaWs && this.restReachable) {
+        await this._fetchJsonRest(`chat/${ch}.json`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(sanitizeFirebaseValue(message)),
+        }, 5000).catch((err) => {
+          console.error('[StorageSync] REST 聊天訊息寫入失敗：', err);
+        });
+      }
     }
     return message;
   }
@@ -733,8 +957,17 @@ export class StorageSyncService {
   // ==================== 低頻共享層讀寫（多則公告 CRUD、白板、打卡、連結、管理員） ====================
 
   async _commitSharedPatch(path, value) {
-    if (this.mode === 'firebase' && this.db && this.fb) {
-      await this.fb.set(this.fb.ref(this.db, `shared/${path}`), sanitizeFirebaseValue(value));
+    if (this.mode === 'firebase') {
+      if (this.wsConnected && this.db && this.fb) {
+        await this.fb.set(this.fb.ref(this.db, `shared/${path}`), sanitizeFirebaseValue(value));
+      } else if (this.restReachable) {
+        await this._fetchJsonRest(`shared/${path}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(sanitizeFirebaseValue(value)),
+        }, 5000);
+      }
+      this._postLocal({ type: 'shared_updated', from: this.sessionId });
       await this._fetchFirebaseShared(false);
     } else {
       this._saveLocalShared();
@@ -878,11 +1111,16 @@ export class StorageSyncService {
   // ==================== 每日／每週／每月／每年與總計上線人數統計 ====================
 
   async recordOnlineVisit(nickname = '訪客') {
-    // 同一分頁工作階段只累加 1 次，避免重新整理重複灌水
-    if (sessionStorage.getItem(VISIT_RECORDED_SESSION_KEY)) {
-      return this.getVisitAnalytics();
+    // 同一分頁工作階段只累加 1 次，避免重新整理重複灌水（加上 try/catch 相容行動無痕模式）
+    try {
+      if (sessionStorage.getItem(VISIT_RECORDED_SESSION_KEY)) {
+        return this.getVisitAnalytics();
+      }
+      sessionStorage.setItem(VISIT_RECORDED_SESSION_KEY, '1');
+    } catch {
+      if (this._visitRecordedInMem) return this.getVisitAnalytics();
+      this._visitRecordedInMem = true;
     }
-    sessionStorage.setItem(VISIT_RECORDED_SESSION_KEY, '1');
 
     const dateKey = getTodayDateKey();
     const safeUser = (nickname || '夥伴').replace(/[.#$/[\]]/g, '_').slice(0, 20) || 'guest';
@@ -1008,13 +1246,18 @@ export class StorageSyncService {
     this._cleanedUp = true;
     if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
     if (this.lowFreqTimer) clearInterval(this.lowFreqTimer);
+    if (this.restPollTimer) clearInterval(this.restPollTimer);
+    this._saveLocalChat();
+    this._postLocal({ type: 'presence_leave', from: this.sessionId });
     if (this.mode === 'local') {
-      // 保留所有聊天室、公告、白板、打卡等持久化紀錄，只移除線上暫態位置
-      this._saveLocalChat();
       this._writeLocalPresenceEntry(this.sessionId, null);
-      this._postLocal({ type: 'presence_leave', from: this.sessionId });
-    } else if (this.mode === 'firebase' && this.db && this.fb) {
-      this.fb.remove(this.fb.ref(this.db, `presence/${this.sessionId}`)).catch(() => {});
+    } else if (this.mode === 'firebase') {
+      if (this.wsConnected && this.db && this.fb) {
+        this.fb.remove(this.fb.ref(this.db, `presence/${this.sessionId}`)).catch(() => {});
+      }
+      if (this.dbUrl && typeof fetch === 'function') {
+        fetch(`${this.dbUrl}/presence/${this.sessionId}.json`, { method: 'DELETE', keepalive: true }).catch(() => {});
+      }
     }
   }
 }

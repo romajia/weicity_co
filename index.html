@@ -346,45 +346,27 @@
     </button>
   </div>
 
-  <!-- 底部主要互動 HUD（手機版開啟彈窗時會自動收合避免重疊） -->
-  <footer id="bottom-hud" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 w-[95vw] max-w-3xl pointer-events-none transition-all duration-200">
-    <div class="pointer-events-auto glass-panel rounded-2xl px-2.5 py-2 shadow-soft flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
-      <!-- 工作狀態切換 -->
-      <div class="flex items-center gap-1 shrink-0">
-        <button data-status="available" class="status-pill active-status px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition flex items-center gap-1" title="在線可討論">
-          <span>🟢</span><span class="hidden md:inline">在線</span>
-        </button>
-        <button data-status="focus" class="status-pill px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition flex items-center gap-1" title="專注勿擾">
-          <span>🔴</span><span class="hidden md:inline">專注</span>
-        </button>
-        <button data-status="meeting" class="status-pill px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition flex items-center gap-1" title="會議中">
-          <span>📞</span><span class="hidden md:inline">會議</span>
-        </button>
-        <button data-status="away" class="status-pill px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition flex items-center gap-1" title="暫離休息">
-          <span>☕</span><span class="hidden md:inline">暫離</span>
-        </button>
-      </div>
-
-      <div class="hidden sm:block h-5 w-px bg-cream-300 shrink-0"></div>
-
+  <!-- 底部主要互動 HUD（已移除四種工作狀態，版面更清爽精煉！） -->
+  <footer id="bottom-hud" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 w-auto max-w-[95vw] pointer-events-none transition-all duration-200">
+    <div class="pointer-events-auto glass-panel rounded-2xl px-3 py-2 shadow-soft flex items-center justify-center gap-2.5">
       <!-- 快捷互動表情 -->
-      <div class="flex items-center gap-1 shrink-0">
+      <div class="flex items-center gap-1.5 shrink-0">
         <button data-emote="wave" class="emote-btn w-8 h-8 rounded-xl bg-cream-50 hover:bg-cream-200 border border-cream-300 text-sm transition active:scale-90" title="揮手打招呼">👋</button>
         <button data-emote="clap" class="emote-btn w-8 h-8 rounded-xl bg-cream-50 hover:bg-cream-200 border border-cream-300 text-sm transition active:scale-90" title="拍手喝采">👏</button>
         <button data-emote="like" class="emote-btn w-8 h-8 rounded-xl bg-cream-50 hover:bg-cream-200 border border-cream-300 text-sm transition active:scale-90" title="比讚鼓勵">👍</button>
         <button data-emote="cheers" class="emote-btn w-8 h-8 rounded-xl bg-cream-50 hover:bg-cream-200 border border-cream-300 text-sm transition active:scale-90" title="乾杯慶祝">🥂</button>
       </div>
 
-      <div class="hidden sm:block h-5 w-px bg-cream-300 shrink-0"></div>
+      <div class="h-5 w-px bg-cream-300 shrink-0"></div>
 
-      <!-- 常用功能彈窗快捷鈕（已移除咖啡與點心快捷鈕，請走近茶水間咖啡機與點心吧親自取用） -->
-      <div class="flex items-center gap-1.5 ml-auto sm:ml-0">
-        <button id="btn-open-chat" class="relative px-2.5 py-1.5 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-xs font-bold transition active:scale-95 flex items-center gap-1">
+      <!-- 常用功能彈窗快捷鈕 -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-open-chat" class="relative px-3 py-1.5 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-xs font-bold transition active:scale-95 flex items-center gap-1">
           <span>💬</span><span>聊天</span>
           <span id="chat-unread-dot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-cream-50"></span>
         </button>
-        <button id="btn-open-whiteboard" class="px-2.5 py-1.5 rounded-xl bg-sage-500 hover:bg-sage-600 text-white text-xs font-bold transition active:scale-95 flex items-center gap-1">
-          <span>📝</span><span class="hidden sm:inline">白板</span>
+        <button id="btn-open-whiteboard" class="px-3 py-1.5 rounded-xl bg-sage-500 hover:bg-sage-600 text-white text-xs font-bold transition active:scale-95 flex items-center gap-1">
+          <span>📝</span><span>白板</span>
         </button>
       </div>
     </div>
@@ -542,58 +524,84 @@
     </div>
   </div>
 
-  <!-- 彈窗：歡迎進入（僅限 BOSS：maja / ezlife 與訪客；造型精簡為男生／女生雙款，手機版彈性高度絕不裁切按鈕） -->
+  <!-- 彈窗：歡迎進入（預設為大部份訪客免登入一鍵入場；內部人員可切換 BOSS／員工登入） -->
   <div id="setup-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-wood-800/35">
     <div class="w-full max-w-md max-h-[88dvh] overflow-y-auto custom-scroll bg-cream-50 border border-cream-300 rounded-3xl shadow-2xl p-4 sm:p-6" style="-webkit-overflow-scrolling: touch; touch-action: pan-y;">
-      <div class="flex items-start justify-between gap-3 mb-3 sm:mb-4">
+      <div class="flex items-start justify-between gap-3 mb-3">
         <div>
-          <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-cream-200 text-wood-600 mb-1">WEiCiTY_CO STUDIO</span>
-          <h2 class="text-base sm:text-xl font-extrabold text-wood-800">歡迎進入 WEiCiTY_CO 虛擬辦公室</h2>
-          <p class="text-xs text-wood-600 mt-0.5">請選擇 BOSS（maja / ezlife）或訪客身分，並挑選男生／女生造型入場。</p>
+          <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sage-500/15 text-sage-600 mb-1">WEiCiTY_CO STUDIO</span>
+          <h2 class="text-base sm:text-xl font-extrabold text-wood-800">歡迎來到 WEiCiTY_CO 虛擬辦公室</h2>
+          <p class="text-xs text-wood-600 mt-0.5">來賓訪客<strong>免登入</strong>即可直接入場；BOSS 與公司員工請切換內部登入。</p>
         </div>
         <button id="btn-close-setup" type="button" class="hidden w-8 h-8 rounded-xl hover:bg-cream-200 text-wood-700 font-bold shrink-0">✕</button>
       </div>
 
-      <form id="setup-form" class="space-y-3 sm:space-y-4">
-        <!-- 身分模式切換：BOSS 專屬登入 vs 訪客進入 -->
-        <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-cream-200/80 border border-cream-300">
-          <button type="button" data-login-mode="boss" class="login-mode-btn py-2 px-3 rounded-xl text-xs font-extrabold transition">
-            👑 BOSS 登入
+      <form id="setup-form" class="space-y-3.5">
+        <!-- 1. 造型選擇置頂（男生／女生兩款，直覺挑選） -->
+        <div>
+          <label class="block text-xs font-extrabold text-wood-700 mb-1.5">1. 挑選您的角色造型</label>
+          <div id="avatar-preset-grid" class="grid grid-cols-2 gap-2.5"></div>
+        </div>
+
+        <!-- 2. 入場身分切換：預設「訪客免登入（大部份來賓）」 vs 「BOSS／員工登入」 -->
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-cream-200/85 border border-cream-300">
+          <button type="button" data-login-mode="guest" class="login-mode-btn active-login-mode py-2 px-2.5 rounded-xl text-xs font-extrabold transition">
+            👋 訪客入場（免登入）
           </button>
-          <button type="button" data-login-mode="guest" class="login-mode-btn py-2 px-3 rounded-xl text-xs font-extrabold transition">
-            👋 訪客進入
+          <button type="button" data-login-mode="boss" class="login-mode-btn py-2 px-2.5 rounded-xl text-xs font-extrabold transition">
+            🔐 BOSS／員工登入
           </button>
         </div>
 
-        <!-- BOSS 專屬選擇區（僅限 maja / ezlife；若後台有轉正真人同仁則自動附列） -->
-        <div id="setup-boss-panel" class="space-y-2.5 p-3.5 rounded-2xl bg-cream-100 border border-cream-300">
-          <div class="text-[11px] font-extrabold text-wood-700">請選擇 BOSS 帳號（僅限 maja / ezlife）</div>
-          <div id="boss-identity-grid" class="grid grid-cols-2 gap-2"></div>
-          <div id="human-staff-section" class="hidden pt-2 border-t border-cream-300 space-y-1.5">
-            <div class="text-[11px] font-bold text-sage-600">🧑 已報到真人同仁帳號</div>
-            <div id="human-staff-list" class="flex flex-wrap gap-1.5"></div>
+        <!-- 訪客免登入快速區（預設顯示！） -->
+        <div id="setup-guest-panel" class="space-y-2 p-3.5 rounded-2xl bg-emerald-50/60 border border-sage-400/50">
+          <div class="flex items-center justify-between gap-2">
+            <label class="block text-xs font-extrabold text-wood-800" for="input-guest-name">訪客稱呼（選填，免登入可直接進入）</label>
+            <span class="px-2 py-0.5 rounded-full bg-sage-500 text-white text-[10px] font-bold shrink-0">免帳號密碼</span>
           </div>
-        </div>
-
-        <!-- 訪客進入區（職稱固定為來訪貴賓，禁止冒用 BOSS 名稱） -->
-        <div id="setup-guest-panel" class="hidden space-y-2 p-3.5 rounded-2xl bg-cream-100 border border-cream-300">
-          <div class="flex items-center justify-between">
-            <label class="block text-xs font-extrabold text-wood-700" for="input-guest-name">訪客稱呼（選填）</label>
-            <span class="px-2 py-0.5 rounded-full bg-sage-500/15 text-sage-600 text-[10px] font-bold">身分：來訪貴賓</span>
-          </div>
-          <input id="input-guest-name" type="text" maxlength="14" placeholder="例如：王先生、訪客小安（空白預設為「貴賓訪客」）" class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-wood-400" />
+          <input id="input-guest-name" type="text" maxlength="14" placeholder="可留白直接入場（預設顯示「貴賓訪客」）" class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sage-500" />
           <div id="setup-guest-error" class="hidden text-[11px] font-bold text-rose-600"></div>
         </div>
 
-        <!-- 造型選擇（精簡為男生／女生兩款） -->
-        <div>
-          <label class="block text-xs font-bold text-wood-700 mb-2">選擇角色造型</label>
-          <div id="avatar-preset-grid" class="grid grid-cols-2 gap-3"></div>
+        <!-- BOSS 與員工內部登入區 -->
+        <div id="setup-boss-panel" class="hidden space-y-3 p-3.5 rounded-2xl bg-cream-100 border border-cream-300">
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-extrabold text-wood-700">👑 BOSS 專屬帳號</div>
+            <div id="boss-identity-grid" class="grid grid-cols-2 gap-2"></div>
+          </div>
+
+          <div id="human-staff-section" class="hidden pt-2 border-t border-cream-300 space-y-1.5">
+            <div class="text-[11px] font-bold text-sage-600">🧑‍💼 後台已綁定員工帳號</div>
+            <div id="human-staff-list" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="pt-2 border-t border-cream-300 space-y-2">
+            <div class="text-[11px] font-extrabold text-wood-700">🧑‍💼 員工帳號登入</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input id="input-staff-account" type="text" maxlength="16" placeholder="輸入員工帳號或姓名" class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-wood-400" />
+              <select id="select-staff-role" class="w-full bg-white border border-cream-300 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-wood-800 focus:outline-none focus:ring-2 focus:ring-wood-400">
+                <option value="團隊同仁">職稱：團隊同仁</option>
+                <option value="創意總監">創意總監</option>
+                <option value="UI/UX 設計師">UI/UX 設計師</option>
+                <option value="視覺設計師">視覺設計師</option>
+                <option value="專案經理 PM">專案經理 PM</option>
+                <option value="品牌行銷">品牌行銷</option>
+                <option value="文創主編">文創主編</option>
+                <option value="全端工程師">全端工程師</option>
+                <option value="前端工程師">前端工程師</option>
+                <option value="後端工程師">後端工程師</option>
+                <option value="產品企劃">產品企劃</option>
+                <option value="商務開發 BD">商務開發 BD</option>
+                <option value="空間設計師">空間設計師</option>
+              </select>
+            </div>
+            <div id="setup-staff-error" class="hidden text-[11px] font-bold text-rose-600"></div>
+          </div>
         </div>
 
-        <div class="pt-1 flex items-center justify-end gap-2">
-          <button type="submit" id="btn-save-profile" class="w-full px-6 py-2.5 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-sm font-bold shadow-md transition active:scale-95">
-            進入辦公室 ✨
+        <div class="pt-0.5 flex flex-col gap-2">
+          <button type="submit" id="btn-save-profile" class="w-full px-6 py-2.5 rounded-xl bg-sage-600 hover:bg-sage-500 text-white text-sm font-extrabold shadow-md transition active:scale-95">
+            👋 免登入・以訪客身分進入辦公室 ✨
           </button>
         </div>
       </form>

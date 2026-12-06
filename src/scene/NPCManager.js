@@ -489,12 +489,12 @@ export class NPCManager {
     this.receptionist.bubble = { text, ts: Date.now() };
   }
 
-  update(dt, { localUid = null, localPos, presenceList }) {
+  update(dt, { localUid = null, localPos, localSeatId = null, pendingSeatId = null, presenceList }) {
     this._frameParity = !this._frameParity;
     this._rebuildSeparationPeers(localUid, localPos, presenceList);
     this._updateReceptionist(dt, localPos);
     this._updateIntern(dt, presenceList);
-    const anyStaffMoving = this._updateStaffNpcs(dt, presenceList);
+    const anyStaffMoving = this._updateStaffNpcs(dt, { localPos, localSeatId, pendingSeatId, presenceList });
     return Boolean(this.internState.moving || anyStaffMoving);
   }
 
@@ -621,18 +621,29 @@ export class NPCManager {
 
   // ==================== 12 席專業員工 NPC AI 更新（辦公區＋會議室討論＋沙發區休息） ====================
 
-  _updateStaffNpcs(dt, presenceList) {
-    const humanOccupiedSeats = new Set((presenceList || []).map((p) => p.seatId).filter(Boolean));
+  _updateStaffNpcs(dt, { localPos, localSeatId = null, pendingSeatId = null, presenceList }) {
+    // 嚴格將「本地玩家目前入座座位、正要走去坐的目標座位、所有線上玩家座位」全數納入鎖定集合，0 毫秒零延遲防撞座！
+    const humanOccupiedSeats = new Set();
+    if (localSeatId) humanOccupiedSeats.add(localSeatId);
+    if (localPos?.seatId) humanOccupiedSeats.add(localPos.seatId);
+    if (pendingSeatId) humanOccupiedSeats.add(pendingSeatId);
+    if (presenceList) {
+      for (let i = 0; i < presenceList.length; i += 1) {
+        if (presenceList[i]?.seatId) humanOccupiedSeats.add(presenceList[i].seatId);
+      }
+    }
+
     let awayCount = 0;
 
     this.staffNpcs.forEach((staff) => {
       if (staff.mode !== 'work') awayCount += 1;
-      // 若真人坐到了該 NPC 目前佔用或預約中的位子（含會議席／沙發），立即禮讓！
+      // 若真人坐到（或正走向）該 NPC 目前佔用或預約中的位子（含工位／會議席／沙發），立即起身禮讓！
+      const curOccupied = staff.activeSeatId || (staff.seated ? staff.seatId : null);
       if (
-        (staff.activeSeatId && humanOccupiedSeats.has(staff.activeSeatId)) ||
+        (curOccupied && humanOccupiedSeats.has(curOccupied)) ||
         (staff.reservedSeatId && humanOccupiedSeats.has(staff.reservedSeatId))
       ) {
-        this.askStaffToYieldSeat(staff.activeSeatId || staff.reservedSeatId);
+        this.askStaffToYieldSeat(curOccupied || staff.reservedSeatId);
       }
     });
 
@@ -660,20 +671,30 @@ export class NPCManager {
     }
 
     let anyActuallyMoved = false;
+    const claimedSeatsThisFrame = new Set(humanOccupiedSeats);
+
     this.staffNpcs.forEach((staff) => {
       const homeSeat = SEAT_MAP[staff.seatId];
       staff.moving = false;
 
       if (staff.mode === 'work') {
         if (humanOccupiedSeats.has(staff.seatId)) {
-          staff.seated = false;
-          staff.activeSeatId = null;
+          // 真人正在使用該工位：絕不坐回原位，自動改去會議室或茶水休息區待命！
+          this._sendDisplacedStaffToLounge(staff, humanOccupiedSeats);
         } else if (homeSeat && !staff.seated) {
           staff.x = homeSeat.x;
           staff.z = homeSeat.z;
           staff.rotY = homeSeat.rotY;
           staff.seated = true;
           staff.activeSeatId = staff.seatId;
+        }
+        if (staff.seated) {
+          const sid = staff.activeSeatId || staff.seatId;
+          if (claimedSeatsThisFrame.has(sid)) {
+            this._sendDisplacedStaffToLounge(staff, humanOccupiedSeats);
+          } else {
+            claimedSeatsThisFrame.add(sid);
+          }
         }
         if (!staff.seated) {
           this._applyPersonalSpace(staff, staff.uid, dt);
@@ -712,17 +733,36 @@ export class NPCManager {
       } else {
         staff.reservedSeatId = null;
         staff.activityTyping = false;
-        if (homeSeat && !humanOccupiedSeats.has(staff.seatId)) {
-          staff.x = homeSeat.x;
-          staff.z = homeSeat.z;
-          staff.rotY = homeSeat.rotY;
-          staff.seated = true;
-          staff.activeSeatId = staff.seatId;
-          staff.mode = 'work';
+        // 唯有當原工位「未被真人佔用」時才走回原位入座；若真人仍坐在該工位，繼續留在沙發／會議室／茶水間待命！
+        if (homeSeat && !humanOccupiedSeats.has(staff.seatId) && !claimedSeatsThisFrame.has(staff.seatId)) {
+          const distHome = Math.hypot(staff.x - homeSeat.exitPos.x, staff.z - homeSeat.exitPos.z);
+          if (distHome > 1.25) {
+            staff.seated = false;
+            staff.activeSeatId = null;
+            staff.stepQueue = [
+              { type: 'walk', target: homeSeat.exitPos, lookAt: { x: homeSeat.x, z: homeSeat.z } },
+            ];
+          } else {
+            staff.x = homeSeat.x;
+            staff.z = homeSeat.z;
+            staff.rotY = homeSeat.rotY;
+            staff.seated = true;
+            staff.activeSeatId = staff.seatId;
+            staff.mode = 'work';
+            claimedSeatsThisFrame.add(staff.seatId);
+          }
         } else {
-          staff.seated = false;
-          staff.activeSeatId = null;
-          staff.waitTimer = 3.0;
+          this._sendDisplacedStaffToLounge(staff, humanOccupiedSeats);
+        }
+      }
+
+      // 強制單一座位唯一鎖：若因任何時序導致兩位角色指向同一張椅子，立即請後者離座退開！
+      if (staff.seated) {
+        const sid = staff.activeSeatId || staff.seatId;
+        if (!sid || claimedSeatsThisFrame.has(sid)) {
+          this._sendDisplacedStaffToLounge(staff, humanOccupiedSeats);
+        } else {
+          claimedSeatsThisFrame.add(sid);
         }
       }
 
@@ -745,6 +785,62 @@ export class NPCManager {
       });
     });
     return anyActuallyMoved;
+  }
+
+  /**
+   * 當真人坐著某位 NPC 的工位時，安排該 NPC 前往空閒的會議室座位或茶水休息點待命，直到真人離開才回原位！
+   */
+  _sendDisplacedStaffToLounge(staff, humanOccupiedSeats) {
+    if (staff.seated) {
+      const prevSeat = SEAT_MAP[staff.activeSeatId || staff.seatId];
+      staff.seated = false;
+      staff.activeSeatId = null;
+      staff.activityTyping = false;
+      if (prevSeat) {
+        const safe = this._findNonOverlappingStandSpot(prevSeat.exitPos.x + 0.78, prevSeat.exitPos.z, staff.uid);
+        staff.x = safe.x;
+        staff.z = safe.z;
+      }
+    }
+    staff.reservedSeatId = null;
+    staff.mode = 'walk_break';
+
+    const unavailable = this._getUnavailableSeats(humanOccupiedSeats);
+    const fallbackSeats = ['meet-03', 'meet-06', 'sofa-05', 'meet-07', 'sofa-03', 'meet-01'];
+    for (let i = 0; i < fallbackSeats.length; i += 1) {
+      const sid = fallbackSeats[(i + staff.lineIdx) % fallbackSeats.length];
+      if (!unavailable.has(sid) && SEAT_MAP[sid]) {
+        const targetSeat = SEAT_MAP[sid];
+        staff.reservedSeatId = sid;
+        staff.stepQueue = [
+          { type: 'walk', target: targetSeat.exitPos, lookAt: { x: targetSeat.x, z: targetSeat.z } },
+          {
+            type: 'action',
+            run: () => {
+              if (humanOccupiedSeats.has(sid)) {
+                staff.reservedSeatId = null;
+                return;
+              }
+              staff.reservedSeatId = null;
+              staff.activeSeatId = sid;
+              staff.seated = true;
+              staff.activityTyping = sid.startsWith('meet-');
+              staff.x = targetSeat.x;
+              staff.z = targetSeat.z;
+              staff.rotY = targetSeat.rotY;
+            },
+          },
+          { type: 'wait', seconds: 8.0 },
+        ];
+        return;
+      }
+    }
+
+    const loungeSpot = this._findNonOverlappingStandSpot(9.6, 4.4, staff.uid);
+    staff.stepQueue = [
+      { type: 'walk', target: loungeSpot, lookAt: { x: 11.8, z: 4.4 } },
+      { type: 'wait', seconds: 6.0 },
+    ];
   }
 
   /**

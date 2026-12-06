@@ -5,7 +5,6 @@
  */
 
 import * as THREE from 'three';
-import { WORK_STATUSES } from '../config/avatars.js';
 
 export class NameplateOverlay {
   constructor(layerEl) {
@@ -29,16 +28,13 @@ export class NameplateOverlay {
     const pillEl = document.createElement('div');
     pillEl.className = `nameplate-pill ${isLocal ? 'is-local' : ''}`;
 
-    const statusEl = document.createElement('span');
-    statusEl.className = 'text-xs leading-none';
-
     const nameEl = document.createElement('span');
     nameEl.className = 'nameplate-name';
 
     const roleEl = document.createElement('span');
     roleEl.className = 'nameplate-role';
 
-    pillEl.append(statusEl, nameEl, roleEl);
+    pillEl.append(nameEl, roleEl);
     el.appendChild(pillEl);
 
     this.layerEl.appendChild(el);
@@ -46,10 +42,9 @@ export class NameplateOverlay {
       el,
       pillEl,
       bubbleEl,
-      statusEl,
       nameEl,
       roleEl,
-      cache: { status: '', name: '', role: null, bubble: '', isEmote: false, showPill: true, active: false },
+      cache: { name: '', role: null, bubble: '', isEmote: false, showPill: true, active: false },
     };
     this.entries.set(uid, entry);
     return entry;
@@ -88,12 +83,6 @@ export class NameplateOverlay {
       }
 
       if (showPill) {
-        const statusMeta = WORK_STATUSES[p.status] || WORK_STATUSES.available;
-        if (c.status !== statusMeta.emoji) {
-          c.status = statusMeta.emoji;
-          entry.statusEl.textContent = statusMeta.emoji;
-        }
-
         const nick = p.nickname || '夥伴';
         if (c.name !== nick) {
           c.name = nick;

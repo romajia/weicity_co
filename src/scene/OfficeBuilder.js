@@ -52,6 +52,7 @@ function createWoodFloorTexture() {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
   tex.repeat.set(5.5, 3.8);
   return tex;
 }
@@ -145,51 +146,86 @@ function createWindowBackdropTexture(isNight) {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
 function createArtTexture(variant) {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 320;
+  canvas.width = 384;
+  canvas.height = 480;
   const ctx = canvas.getContext('2d');
+  // 外層厚磅米白卡紙襯框與內凹陰影線
   ctx.fillStyle = '#FBF7EE';
-  ctx.fillRect(0, 0, 256, 320);
+  ctx.fillRect(0, 0, 384, 480);
+  ctx.fillStyle = '#F3EBE0';
+  ctx.fillRect(46, 52, 292, 366);
+  ctx.strokeStyle = '#DFD1BC';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(46, 52, 292, 366);
 
   if (variant === 0) {
-    ctx.fillStyle = '#DFC4A2';
+    // 現代北歐侘寂暖陽與尤加利植物畫作
+    ctx.fillStyle = '#E5C39B';
     ctx.beginPath();
-    ctx.arc(128, 124, 66, 0, Math.PI * 2);
+    ctx.arc(192, 178, 86, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#7A9C86';
+    ctx.fillStyle = '#6B9479';
     ctx.beginPath();
-    ctx.arc(154, 198, 56, 0, Math.PI * 2);
+    ctx.arc(224, 286, 74, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#5C4636';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#4B382A';
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(64, 244);
-    ctx.bezierCurveTo(100, 180, 160, 120, 196, 72);
+    ctx.moveTo(108, 376);
+    ctx.bezierCurveTo(148, 280, 212, 188, 266, 112);
     ctx.stroke();
+    [
+      [148, 298, -0.6], [176, 250, 0.5], [204, 206, -0.5], [234, 162, 0.45],
+    ].forEach(([lx, ly, rot]) => {
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(rot);
+      ctx.fillStyle = '#3F6B52';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 22, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
   } else {
-    ctx.fillStyle = '#D7A882';
-    ctx.fillRect(42, 46, 172, 118);
-    ctx.fillStyle = '#8AA896';
+    // 文創建築拱門光影與陶罐靜物畫作
+    ctx.fillStyle = '#D6A279';
     ctx.beginPath();
-    ctx.arc(128, 224, 58, Math.PI, 0);
+    ctx.arc(192, 198, 96, Math.PI, 0);
+    ctx.lineTo(288, 358);
+    ctx.lineTo(96, 358);
+    ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#FFFDF9';
+
+    ctx.fillStyle = '#FFFDF8';
     ctx.beginPath();
-    ctx.arc(166, 94, 22, 0, Math.PI * 2);
+    ctx.arc(226, 152, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#7E9E89';
+    ctx.beginPath();
+    ctx.ellipse(166, 318, 42, 54, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
+  ctx.fillStyle = '#8C7562';
+  ctx.font = 'bold 14px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('WEiCiTY STUDIO GALLERY', 192, 446);
+
   ctx.strokeStyle = '#9B7453';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(20, 20, 216, 280);
+  ctx.lineWidth = 6;
+  ctx.strokeRect(20, 20, 344, 440);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -239,6 +275,7 @@ function createRugTexture(style) {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 

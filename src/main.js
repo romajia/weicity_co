@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { SPAWN_POINT, SEAT_MAP, INTERACTABLES, TRASH_BINS, BOSS_ACCOUNTS } from './config/officeLayout.js';
-import { EMOTE_ACTIONS, WORK_STATUSES } from './config/avatars.js';
+import { EMOTE_ACTIONS } from './config/avatars.js';
 import { SceneManager } from './scene/SceneManager.js';
 import { OfficeBuilder } from './scene/OfficeBuilder.js';
 import { FurnitureBuilder } from './scene/FurnitureBuilder.js';
@@ -92,6 +92,7 @@ class VirtualOfficeApp {
 
     this.navPath = [];
     this.pendingArrivalAction = null;
+    this.pendingSeatId = null;
     this.navStuckTime = 0;
     this.hasMovedSinceBoot = false;
     this.keys = new Set();
@@ -271,15 +272,6 @@ class VirtualOfficeApp {
       onOpenBulletin: () => this.bulletinModal.open(),
       onOpenWhiteboard: () => this.whiteboardModal.open(),
       onToggleChat: () => this.chatPanel.toggle(this._detectCurrentChatChannel()),
-      onChangeStatus: (st) => {
-        this.localState.status = st;
-        if (this.profile) {
-          this.profile = saveProfile({ ...this.profile, status: st });
-        }
-        this._pushMyPresence(true);
-        const meta = WORK_STATUSES[st];
-        if (meta) this.ui.showToast(`狀態已切換：${meta.emoji} ${meta.label}`);
-      },
       onTriggerEmote: (emoteId) => this.triggerEmote(emoteId),
       onStandUp: () => this.standUpFromSeat(),
       onDeskType: () => this.triggerDeskTyping(),
@@ -357,6 +349,10 @@ class VirtualOfficeApp {
       this._ensureSpawnNotStacked(list);
       this._reconcileRemotePlayers(list);
       this._refreshSharedViews();
+    });
+
+    this.sync.on('sync_status', ({ mode, error }) => {
+      this.ui.setSyncModeBadge(mode, error);
     });
 
     this.sync.on('chat', ({ channel, messages }) => {
@@ -439,6 +435,7 @@ class VirtualOfficeApp {
   handleFloorClick(point) {
     if (!this.profile) return;
     this.hasMovedSinceBoot = true;
+    this.pendingSeatId = null;
     if (this.localState.seatId) {
       this.standUpFromSeat(false);
     }
@@ -672,7 +669,7 @@ class VirtualOfficeApp {
       return;
     }
 
-    // 8. 點擊座位（若該席目前有 NPC 代理辦公，BOSS 點擊時 NPC 會自動起身禮讓！）
+    // 8. 點擊座位（工位／會議席／毛布沙發：若該席有 NPC 坐著，NPC 立即禮讓並前往其他空位待命，絕不同座重疊！）
     if (data.interactType === 'seat') {
       const seat = SEAT_MAP[data.seatId];
       if (!seat) return;
@@ -687,8 +684,9 @@ class VirtualOfficeApp {
         this.ui.showToast(`${seat.label} 目前由 ${occupant.nickname} 使用中`, 'warn');
         return;
       }
+      this.pendingSeatId = seat.id;
       this.npcManager.askStaffToYieldSeat(seat.id);
-      this._walkToAndRun(seat.exitPos, () => this._sitOnSeat(seat));
+      this._walkToAndRun(seat.exitPos, () => this._sitOnSeat(seat), seat.id);
       return;
     }
 
@@ -768,7 +766,8 @@ class VirtualOfficeApp {
     }
   }
 
-  _walkToAndRun(targetPos, action) {
+  _walkToAndRun(targetPos, action, targetSeatId = null) {
+    this.pendingSeatId = targetSeatId;
     if (this.localState.seatId) {
       this.standUpFromSeat(false);
     }
@@ -794,6 +793,16 @@ class VirtualOfficeApp {
   }
 
   _sitOnSeat(seat) {
+    const occupant = this.latestPresenceList.find(
+      (p) => p.uid !== this.sessionId && p.seatId === seat.id
+    );
+    if (occupant) {
+      this.pendingSeatId = null;
+      this.ui.showToast(`${seat.label} 剛剛已被 ${occupant.nickname} 坐下囉`, 'warn');
+      return;
+    }
+    this.npcManager.askStaffToYieldSeat(seat.id);
+    this.pendingSeatId = null;
     this.localState.seatId = seat.id;
     this.localState.x = seat.x;
     this.localState.z = seat.z;
@@ -1098,6 +1107,8 @@ class VirtualOfficeApp {
       this.npcManager.update(dt, {
         localUid: this.sessionId,
         localPos: this.localState,
+        localSeatId: this.localState.seatId,
+        pendingSeatId: this.pendingSeatId,
         presenceList: this.latestPresenceList,
       });
       this.furnitureArtifacts.updateAnimations(dt);
@@ -1179,6 +1190,7 @@ class VirtualOfficeApp {
 
     if (hasManualInput && this.profile) {
       this.hasMovedSinceBoot = true;
+      this.pendingSeatId = null;
       if (this.localState.seatId) {
         this.standUpFromSeat(false);
       }

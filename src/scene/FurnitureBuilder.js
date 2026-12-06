@@ -1049,15 +1049,6 @@ export class FurnitureBuilder {
     top.receiveShadow = true;
     tableGroup.add(top);
 
-    this._tagInteractable(top, {
-      interactType: 'tableSurface',
-      tableZone: 'meeting',
-      drinkSpot: { x: 7.5, y: 0.80, z: -4.3 },
-      snackSpot: { x: 7.1, y: 0.80, z: -4.3 },
-      standPos: { x: 7.5, z: -1.68 },
-      interactLabel: '會議長桌（手持咖啡點擊可放回桌上空位 ☕）',
-    });
-
     [-1.7, 1.7].forEach((lx) => {
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.72, 12), legMat);
       leg.position.set(lx, 0.36, 0);
@@ -1074,6 +1065,16 @@ export class FurnitureBuilder {
 
     tableGroup.position.set(7.5, 0, -4.3);
     this.scene.add(tableGroup);
+
+    // 必須在 tableGroup 設定完世界座標並加入場景後才量測建立互動感應盒！
+    this._tagInteractable(top, {
+      interactType: 'tableSurface',
+      tableZone: 'meeting',
+      drinkSpot: { x: 7.5, y: 0.80, z: -4.3 },
+      snackSpot: { x: 7.1, y: 0.80, z: -4.3 },
+      standPos: { x: 7.5, z: -1.68 },
+      interactLabel: '會議長桌（手持咖啡點擊可放回桌上空位 ☕）',
+    });
 
     SEATS.filter((s) => s.type === 'meeting').forEach((seat) => {
       const chair = this._createOfficeChair(seat, seat.isSuperComputerSeat ? 0xC6D7D2 : 0xDFCEBA);
@@ -1718,11 +1719,27 @@ export class FurnitureBuilder {
       group.add(backPillow);
 
       const seatMeta = SEATS.find((s) => s.id === seatId);
-      this._tagInteractable(cushion, {
+      // 建立涵蓋座墊與靠枕的完整沙發座位點擊感應盒（隨 group 位置與旋轉自動精準對位，電腦與手機輕點即可入座！）
+      this._addHitBox(group, seatW - 0.02, 0.86, 0.90, [localX, 0.50, 0.02], {
         interactType: 'seat',
         seatId,
         interactLabel: `坐上 ${seatMeta?.label || '毛布沙發'}（工讀生將為您奉茶 ☕）`,
       });
+
+      // 沙發前緣溫潤入座提示光圈（與辦公椅一致顯示空位／使用中狀態）
+      const sofaRingMat = new THREE.MeshBasicMaterial({
+        color: 0x8FAF9B,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const sofaRing = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.30, 14), sofaRingMat);
+      sofaRing.rotation.x = -Math.PI / 2;
+      sofaRing.position.set(localX, 0.022, 0.56);
+      sofaRing.userData.skipBatch = true;
+      group.add(sofaRing);
+      this.seatRings.set(seatId, sofaRingMat);
 
       if (idx === 0 || idx === seatIds.length - 1) {
         const throwPillow = new THREE.Mesh(

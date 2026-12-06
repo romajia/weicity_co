@@ -4,8 +4,7 @@
  * - 加入在線名單 DOM Dirty Check 避免走路期間反覆重建名單節點造成卡頓
  */
 
-import { WORK_STATUSES } from '../config/avatars.js';
-import { CAMERA_PRESETS, CAMERA_CYCLE_ORDER, SEAT_MAP } from '../config/officeLayout.js';
+import { CAMERA_PRESETS, CAMERA_CYCLE_ORDER, SEAT_MAP, BOSS_ACCOUNTS } from '../config/officeLayout.js';
 
 export class UIManager {
   constructor(callbacks) {
@@ -36,7 +35,6 @@ export class UIManager {
     this.btnProfile = document.getElementById('btn-profile');
     this.btnAdmin = document.getElementById('btn-admin');
 
-    this.statusPills = Array.from(document.querySelectorAll('.status-pill'));
     this.emoteBtns = Array.from(document.querySelectorAll('.emote-btn'));
     this.btnOpenChat = document.getElementById('btn-open-chat');
     this.btnOpenWhiteboard = document.getElementById('btn-open-whiteboard');
@@ -95,14 +93,6 @@ export class UIManager {
     this.btnMute.addEventListener('click', () => this.cb.onToggleMute?.());
     this.btnProfile.addEventListener('click', () => this.cb.onOpenProfile?.());
     this.btnAdmin.addEventListener('click', () => this.cb.onOpenAdmin?.());
-
-    this.statusPills.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const st = btn.dataset.status;
-        this.setWorkStatusActive(st);
-        this.cb.onChangeStatus?.(st);
-      });
-    });
 
     this.emoteBtns.forEach((btn) => {
       btn.addEventListener('click', () => this.cb.onTriggerEmote?.(btn.dataset.emote));
@@ -238,8 +228,8 @@ export class UIManager {
     this.btnLofi.classList.toggle('text-white', Boolean(lofi));
   }
 
-  setWorkStatusActive(statusId) {
-    this.statusPills.forEach((b) => b.classList.toggle('active-status', b.dataset.status === statusId));
+  setWorkStatusActive() {
+    // 已依需求移除四種工作狀態按鈕
   }
 
   updateCounts({ totalOnline, maxRemote, checkinCount, dailyVisits }) {
@@ -256,9 +246,9 @@ export class UIManager {
   }
 
   updateOnlineList(presenceList, localUid) {
-    // 僅於在線清單的人員／暱稱／狀態／座位變化時重建 DOM，消除走路重繪卡頓！
+    // 僅於在線清單的人員／暱稱／職稱／座位變化時重建 DOM，消除走路重繪卡頓！
     const sig = presenceList
-      .map((p) => `${p.uid}|${p.nickname}|${p.role}|${p.status}|${p.seatId || ''}`)
+      .map((p) => `${p.uid}|${p.nickname}|${p.role}|${p.seatId || ''}`)
       .sort()
       .join(';');
     if (sig === this.lastOnlineSig) return;
@@ -272,8 +262,8 @@ export class UIManager {
     });
 
     sorted.forEach((p) => {
-      const st = WORK_STATUSES[p.status] || WORK_STATUSES.available;
       const isMe = p.uid === localUid;
+      const isBoss = BOSS_ACCOUNTS.some((b) => b.username === (p.nickname || '').trim().toLowerCase());
       const seatLabel = p.seatId && SEAT_MAP[p.seatId] ? `・${SEAT_MAP[p.seatId].label}` : '';
 
       const item = document.createElement('div');
@@ -285,7 +275,7 @@ export class UIManager {
       const nameRow = document.createElement('div');
       nameRow.className = 'flex items-center gap-1.5';
       const emojiSpan = document.createElement('span');
-      emojiSpan.textContent = st.emoji;
+      emojiSpan.textContent = isBoss ? '👑' : (p.role === '來訪貴賓' ? '👋' : '🧑');
       const nameSpan = document.createElement('span');
       nameSpan.className = 'text-xs font-extrabold text-wood-800 truncate';
       nameSpan.textContent = `${p.nickname || '夥伴'}${isMe ? '（我）' : ''}`;
@@ -293,7 +283,7 @@ export class UIManager {
 
       const subRow = document.createElement('div');
       subRow.className = 'text-[10.5px] text-wood-600 truncate mt-0.5';
-      subRow.textContent = `${p.role || '創意夥伴'}・${st.label}${seatLabel}`;
+      subRow.textContent = `${p.role || '來訪貴賓'}${seatLabel}`;
 
       left.append(nameRow, subRow);
       item.appendChild(left);
