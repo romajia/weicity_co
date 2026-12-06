@@ -66,6 +66,7 @@ class VirtualOfficeApp {
     this.sessionId = getOrCreateSessionId();
     this.prefs = loadPrefs();
     this.profile = loadProfile();
+    this.hasEnteredOffice = false;
 
     this.isPaused = false;
     this.rafId = null;
@@ -187,11 +188,13 @@ class VirtualOfficeApp {
 
     this.localAvatar = new AvatarController({
       uid: this.sessionId,
-      presetId: this.profile?.avatarId || 'male',
+      presetId: this.profile?.avatarId || 'female',
       isLocal: true,
     });
     this.localAvatar.root.position.set(this.localState.x, 0, this.localState.z);
     this.localAvatar.root.rotation.y = this.localState.rotY;
+    // 在真人使用者於開始畫面選擇身分按下進入前，隱藏主角模型（門口絕不預先站著假人！）
+    this.localAvatar.root.visible = false;
     this.sceneManager.scene.add(this.localAvatar.root);
 
     setBootProgress(85, '正在連線多人同步與每日上線統計系統...');
@@ -208,12 +211,6 @@ class VirtualOfficeApp {
       this.ui.showToast(`⚠️ Firebase 連線未啟用：${this.sync.lastFirebaseError}`, 'warn');
     }
 
-    // 記錄本次上線人次（每日／每週／每月／每年／總計）
-    try {
-      await this.sync.recordOnlineVisit(this.profile?.nickname || '訪客');
-    } catch (visitErr) {
-      console.warn('[WEiCiTY_CO] 略過上線統計紀錄：', visitErr);
-    }
     this._refreshSharedViews();
 
     this.sceneManager.setNightMode(this.prefs.nightMode, true);
@@ -227,13 +224,8 @@ class VirtualOfficeApp {
     setBootProgress(100, '歡迎進入 WEiCiTY_CO 虛擬辦公室！');
     setTimeout(() => {
       hideBootLoader();
-      if (!this.profile) {
-        this.setupModal.open(null, false);
-      } else {
-        this._pushMyPresence(true);
-        const prefix = isBossAccount(this.profile.nickname) ? '👑 BOSS ' : '';
-        this.ui.showToast(`歡迎回到 WEiCiTY_CO，${prefix}${this.profile.nickname}！`);
-      }
+      // 每次開啟網頁皆從開始畫面選擇「👋 我是訪客（真人玩家）」或「🔐 BOSS／員工」！
+      this.setupModal.open(this.profile, false);
     }, 220);
 
     this._startLoop();
@@ -283,13 +275,19 @@ class VirtualOfficeApp {
     this.setupModal = new SetupModal({
       onVisibilityChange: (open) => this.ui.setOverlayState(open),
       onSave: (data) => {
+        const isFirstEnter = !this.hasEnteredOffice;
+        this.hasEnteredOffice = true;
         this.profile = saveProfile({ ...data, status: this.localState.status });
         this.localAvatar.buildModel(this.profile.avatarId);
+        this.localAvatar.root.visible = true;
         this.sceneManager.requestShadowUpdate();
         this._pushMyPresence(true);
+        if (isFirstEnter) {
+          this.sync.recordOnlineVisit(this.profile.nickname).catch(() => {});
+        }
         this.sound.playEmote();
         const bossTag = isBossAccount(this.profile.nickname) ? '👑 BOSS ' : '';
-        this.ui.showToast(`✨ 歡迎上線，${bossTag}${this.profile.nickname}（${this.profile.role}）！`);
+        this.ui.showToast(`✨ 歡迎進場，${bossTag}${this.profile.nickname}（${this.profile.role}）！`);
         this._refreshSharedViews();
       },
     });
@@ -948,7 +946,7 @@ class VirtualOfficeApp {
   }
 
   _pushMyPresence(immediate = false) {
-    if (!this.profile) return;
+    if (!this.profile || !this.hasEnteredOffice) return;
     this.sync.updatePresence({
       nickname: this.profile.nickname,
       role: this.profile.role,
@@ -1142,7 +1140,7 @@ class VirtualOfficeApp {
       // 重用預分配陣列與快取物件，每分鐘省去超過 5 萬次暫存物件 GC 分配！
       const renderedPlayers = this._renderedPlayers;
       renderedPlayers.length = 0;
-      if (this.profile) {
+      if (this.profile && this.hasEnteredOffice) {
         const le = this._localRenderEntry;
         le.nickname = isBossAccount(this.profile.nickname)
           ? `👑 ${this.profile.nickname}`
@@ -1188,7 +1186,7 @@ class VirtualOfficeApp {
     const hasManualInput = Math.hypot(inputX, inputY) > 0.08;
     let moved = false;
 
-    if (hasManualInput && this.profile) {
+    if (hasManualInput && this.profile && this.hasEnteredOffice) {
       this.hasMovedSinceBoot = true;
       this.pendingSeatId = null;
       if (this.localState.seatId) {

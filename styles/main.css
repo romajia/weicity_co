@@ -105,18 +105,46 @@ body.night-theme .status-pill.active-status {
   color: #FFFDF9;
 }
 
-/* 聊天分頁標籤 */
+/* 聊天分頁標籤與開始畫面身分選擇卡 */
 .chat-tab,
-.admin-tab,
-.login-mode-btn {
+.admin-tab {
   color: #6E5440;
 }
 .chat-tab.active-tab,
-.admin-tab.active-admin-tab,
-.login-mode-btn.active-login-mode {
+.admin-tab.active-admin-tab {
   background: #9B7453;
   color: #FFFDF9;
   box-shadow: 0 2px 8px rgba(155, 116, 83, 0.28);
+}
+
+.login-mode-btn {
+  color: #5C4636;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+.login-mode-btn:hover {
+  border-color: #B68D6A;
+  background: #FAF4E8;
+}
+.login-mode-btn.active-login-mode[data-login-mode="guest"] {
+  background: linear-gradient(135deg, #5A8269 0%, #6E927B 100%);
+  border-color: #4D715B;
+  color: #FFFDF9;
+  box-shadow: 0 6px 16px rgba(83, 118, 96, 0.28);
+  transform: translateY(-1px);
+}
+.login-mode-btn.active-login-mode[data-login-mode="boss"] {
+  background: linear-gradient(135deg, #8A6547 0%, #A37B59 100%);
+  border-color: #7D5C40;
+  color: #FFFDF9;
+  box-shadow: 0 6px 16px rgba(125, 92, 64, 0.28);
+  transform: translateY(-1px);
+}
+.login-mode-btn.active-login-mode .mode-pill {
+  background: rgba(255, 253, 249, 0.22);
+  color: #FFFDF9;
+}
+.login-mode-btn.active-login-mode .mode-sub {
+  color: rgba(255, 253, 249, 0.92);
 }
 
 /* 角色頭頂 2D 投影名牌與氣泡 */

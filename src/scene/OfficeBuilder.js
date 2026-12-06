@@ -16,35 +16,50 @@ function createWoodFloorTexture() {
   canvas.height = 1024;
   const ctx = canvas.getContext('2d');
 
-  // 溫潤淺楓木／自然橡木拼花底色（柔和明亮、絕不過曝也不昏暗！）
-  ctx.fillStyle = '#E2D0B4';
+  // 北歐刷白暖橡木底色（降低色塊跳動反差，呈現細膩溫潤的高級木地板質感！）
+  ctx.fillStyle = '#E3D3BA';
   ctx.fillRect(0, 0, 1024, 1024);
 
-  const plankH = 85;
-  const tones = ['#E6D5BA', '#DECAA9', '#EBDCC4', '#D7C09E', '#E3D1B5'];
+  const plankH = 64;
+  const plankW = 342;
+  const tones = ['#E6D7BF', '#E0CEB4', '#E8DAC3', '#DFCCB0', '#E4D4BB', '#E2D1B7'];
 
-  for (let row = 0; row < 13; row += 1) {
+  for (let row = 0; row < 16; row += 1) {
     const y = row * plankH;
-    const offset = (row % 2) * 192;
+    const offset = ((row * 137) % plankW);
     for (let col = -1; col < 4; col += 1) {
-      const x = col * 384 + offset;
-      ctx.fillStyle = tones[(row * 5 + col + 7) % tones.length];
-      ctx.fillRect(x, y, 384, plankH);
+      const x = col * plankW + offset - plankW;
+      const baseTone = tones[(row * 5 + col + 11) % tones.length];
+      ctx.fillStyle = baseTone;
+      ctx.fillRect(x, y, plankW, plankH);
 
-      // 柔和自然橡木紋理
-      ctx.strokeStyle = 'rgba(128, 92, 60, 0.11)';
-      ctx.lineWidth = 1.4;
-      for (let g = 10; g < plankH; g += 13) {
+      // 板材柔和自然深淺漸層光澤
+      const sheen = ctx.createLinearGradient(x, y, x + plankW, y + plankH);
+      sheen.addColorStop(0, 'rgba(255, 250, 240, 0.14)');
+      sheen.addColorStop(0.5, 'rgba(165, 125, 86, 0.04)');
+      sheen.addColorStop(1, 'rgba(255, 250, 240, 0.10)');
+      ctx.fillStyle = sheen;
+      ctx.fillRect(x, y, plankW, plankH);
+
+      // 細膩天然橡木山形木紋與絲紋
+      ctx.strokeStyle = 'rgba(136, 98, 64, 0.095)';
+      ctx.lineWidth = 1.1;
+      for (let g = 7; g < plankH; g += 9) {
+        const wave = ((row + col) % 2 === 0 ? 1 : -1) * 2.4;
         ctx.beginPath();
         ctx.moveTo(x, y + g);
-        ctx.bezierCurveTo(x + 128, y + g + 3, x + 256, y + g - 3, x + 384, y + g);
+        ctx.bezierCurveTo(
+          x + plankW * 0.33, y + g + wave,
+          x + plankW * 0.66, y + g - wave,
+          x + plankW, y + g
+        );
         ctx.stroke();
       }
 
-      // 細膩拼縫倒角線
-      ctx.strokeStyle = 'rgba(110, 82, 56, 0.18)';
-      ctx.lineWidth = 1.6;
-      ctx.strokeRect(x, y, 384, plankH);
+      // 極細緻微倒角拼縫線（柔和不搶眼）
+      ctx.strokeStyle = 'rgba(120, 88, 58, 0.13)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(x + 0.5, y + 0.5, plankW - 1, plankH - 1);
     }
   }
 
@@ -53,7 +68,7 @@ function createWoodFloorTexture() {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 4;
-  tex.repeat.set(5.5, 3.8);
+  tex.repeat.set(6.8, 4.8);
   return tex;
 }
 
@@ -236,41 +251,87 @@ function createRugTexture(style) {
   const ctx = canvas.getContext('2d');
 
   if (style === 'welcome') {
-    ctx.fillStyle = '#E8DBC6';
+    const rg = ctx.createRadialGradient(256, 256, 24, 256, 256, 252);
+    rg.addColorStop(0, '#F4EBDC');
+    rg.addColorStop(1, '#E5D6BE');
+    ctx.fillStyle = rg;
     ctx.fillRect(0, 0, 512, 512);
-    ctx.strokeStyle = '#B89672';
-    ctx.lineWidth = 14;
+
+    ctx.strokeStyle = '#B48E68';
+    ctx.lineWidth = 12;
     ctx.beginPath();
-    ctx.arc(256, 256, 224, 0, Math.PI * 2);
+    ctx.arc(256, 256, 228, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(104, 138, 116, 0.42)';
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(98, 134, 110, 0.52)';
+    ctx.lineWidth = 5;
+    ctx.setLineDash([12, 8]);
     ctx.beginPath();
-    ctx.arc(256, 256, 202, 0, Math.PI * 2);
+    ctx.arc(256, 256, 206, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.setLineDash([]);
 
-    ctx.fillStyle = '#7E5C3E';
+    ctx.fillStyle = '#6E4E34';
     ctx.font = 'bold 34px "Noto Sans TC", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('WEiCiTY_CO', 256, 244);
-    ctx.fillStyle = '#5E826B';
-    ctx.font = 'bold 20px "Noto Sans TC", sans-serif';
-    ctx.fillText('WELCOME TO STUDIO', 256, 284);
-  } else {
-    ctx.fillStyle = '#E6DAC7';
+    ctx.fillStyle = '#587E66';
+    ctx.font = 'bold 19px "Noto Sans TC", sans-serif';
+    ctx.fillText('WELCOME TO STUDIO', 256, 282);
+  } else if (style === 'runner') {
+    // 辦公區中央走道北歐亞麻幾何編織長地毯
+    ctx.fillStyle = '#EAE0CF';
     ctx.fillRect(0, 0, 512, 512);
-    ctx.strokeStyle = 'rgba(164, 124, 88, 0.24)';
-    ctx.lineWidth = 4;
-    for (let i = 24; i < 512; i += 28) {
+    ctx.strokeStyle = 'rgba(168, 132, 96, 0.16)';
+    ctx.lineWidth = 2;
+    for (let y = 8; y < 512; y += 10) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(512, y);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(110, 146, 123, 0.36)';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(20, 28, 472, 456);
+    ctx.strokeStyle = '#C7AE90';
+    ctx.lineWidth = 12;
+    ctx.strokeRect(8, 12, 496, 488);
+  } else {
+    // 沙發休憩區侘寂風菱格紋高質感羊毛地毯
+    ctx.fillStyle = '#ECE2D1';
+    ctx.fillRect(0, 0, 512, 512);
+
+    ctx.strokeStyle = 'rgba(170, 136, 102, 0.16)';
+    ctx.lineWidth = 2.5;
+    for (let i = 16; i < 512; i += 16) {
       ctx.beginPath();
       ctx.moveTo(0, i);
       ctx.lineTo(512, i);
       ctx.stroke();
     }
-    ctx.strokeStyle = '#C2AB8F';
+
+    // 北歐極簡幾何菱格暗紋
+    ctx.strokeStyle = 'rgba(132, 104, 78, 0.22)';
+    ctx.lineWidth = 3.5;
+    for (let gx = 86; gx <= 426; gx += 170) {
+      for (let gy = 86; gy <= 426; gy += 170) {
+        ctx.beginPath();
+        ctx.moveTo(gx, gy - 54);
+        ctx.lineTo(gx + 54, gy);
+        ctx.lineTo(gx, gy + 54);
+        ctx.lineTo(gx - 54, gy);
+        ctx.closePath();
+        ctx.stroke();
+      }
+    }
+
+    ctx.strokeStyle = 'rgba(110, 146, 123, 0.34)';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(36, 36, 440, 440);
+
+    ctx.strokeStyle = '#C5AE91';
     ctx.lineWidth = 16;
-    ctx.strokeRect(22, 22, 468, 468);
+    ctx.strokeRect(18, 18, 476, 476);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -291,6 +352,7 @@ export class OfficeBuilder {
     this.entranceSignMat = null;
     this.ceilingDiffuserMat = null;
     this.ceilingPoolMat = null;
+    this.daySunPoolMat = null;
     this.staticDecorGroup = new THREE.Group();
     this.clockHands = null;
   }
@@ -454,7 +516,11 @@ export class OfficeBuilder {
     westWall.receiveShadow = true;
     westGroup.add(westWall);
 
-    // 半腰奶油護牆板＋原木腰線
+    // 半腰奶油護牆板＋原木腰線＋立體踢腳板＋原木格柵造型背牆
+    const westBaseboard = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.10, depth), trimWoodMat);
+    westBaseboard.position.set(-halfW + 0.04, 0.05, 0);
+    westGroup.add(westBaseboard);
+
     const westWainscot = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.15, depth), wainscotMat);
     westWainscot.position.set(-halfW + 0.025, 0.575, 0);
     westGroup.add(westWainscot);
@@ -463,11 +529,19 @@ export class OfficeBuilder {
     westChairRail.position.set(-halfW + 0.04, 1.16, 0);
     westGroup.add(westChairRail);
 
+    // 西牆畫廊區溫潤直向木格柵飾板
+    for (let sz = -5.35; sz <= -1.45; sz += 0.18) {
+      if (Math.abs(sz - (-4.3)) < 0.62 || Math.abs(sz - (-2.4)) < 0.62) continue;
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(0.045, 2.35, 0.055), trimWoodMat);
+      slat.position.set(-halfW + 0.022, 2.42, sz);
+      westGroup.add(slat);
+    }
+
     const westTopTrim = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, depth + wallThick), trimWoodMat);
     westTopTrim.position.set(-halfW - wallThick / 2, wallHeight + 0.05, 0);
     westGroup.add(westTopTrim);
 
-    // 裝飾掛畫
+    // 裝飾掛畫＋畫框上方精品黃銅畫燈
     [-4.3, -2.4].forEach((zPos, i) => {
       const frame = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.32, 1.06), frameMat);
       frame.position.set(-halfW + 0.04, 2.45, zPos);
@@ -479,6 +553,11 @@ export class OfficeBuilder {
       art.rotation.y = Math.PI / 2;
       art.position.set(-halfW + 0.09, 2.45, zPos);
       westGroup.add(art);
+
+      const picLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.52, 8), brassMat);
+      picLamp.rotation.x = Math.PI / 2;
+      picLamp.position.set(-halfW + 0.16, 3.20, zPos);
+      westGroup.add(picLamp);
     });
 
     // 文創即時壁掛時鐘（西牆中段上方）
@@ -497,6 +576,10 @@ export class OfficeBuilder {
     eastWall.receiveShadow = true;
     eastGroup.add(eastWall);
 
+    const eastBaseboard = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.10, depth), trimWoodMat);
+    eastBaseboard.position.set(halfW - 0.04, 0.05, 0);
+    eastGroup.add(eastBaseboard);
+
     const eastWainscot = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.15, depth), wainscotMat);
     eastWainscot.position.set(halfW - 0.025, 0.575, 0);
     eastGroup.add(eastWainscot);
@@ -504,6 +587,13 @@ export class OfficeBuilder {
     const eastChairRail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, depth), trimWoodMat);
     eastChairRail.position.set(halfW - 0.04, 1.16, 0);
     eastGroup.add(eastChairRail);
+
+    // 東牆茶水休憩區直向溫潤木格柵造型牆
+    for (let sz = 1.6; sz <= 8.2; sz += 0.22) {
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(0.045, 2.35, 0.06), trimWoodMat);
+      slat.position.set(halfW - 0.022, 2.42, sz);
+      eastGroup.add(slat);
+    }
 
     const eastTopTrim = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, depth + wallThick), trimWoodMat);
     eastTopTrim.position.set(halfW + wallThick / 2, wallHeight + 0.05, 0);
@@ -808,7 +898,7 @@ export class OfficeBuilder {
     welcomeRug.updateMatrix();
     this.scene.add(welcomeRug);
 
-    // 2. 茶水休憩區奶油編織大地毯
+    // 2. 茶水休憩區奶油菱格編織大地毯
     const loungeRug = new THREE.Mesh(
       new THREE.PlaneGeometry(5.6, 4.7),
       new THREE.MeshLambertMaterial({
@@ -825,6 +915,52 @@ export class OfficeBuilder {
     loungeRug.matrixAutoUpdate = false;
     loungeRug.updateMatrix();
     this.scene.add(loungeRug);
+
+    // 2b. 辦公雙島之間北歐亞麻編織走道長地毯（豐富中央地面層次且完全可行走！）
+    const runnerRug = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.6, 1.32),
+      new THREE.MeshLambertMaterial({
+        map: createRugTexture('runner'),
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -2,
+      })
+    );
+    runnerRug.rotation.x = -Math.PI / 2;
+    runnerRug.position.set(-6.0, 0.018, -2.6);
+    runnerRug.receiveShadow = true;
+    runnerRug.userData.isWalkableFloor = true;
+    runnerRug.matrixAutoUpdate = false;
+    runnerRug.updateMatrix();
+    this.scene.add(runnerRug);
+
+    // 2c. 北窗日間溫暖陽光灑落光暈帶（白天呈現通透自然採光層次，夜間平滑淡出）
+    const sunC = document.createElement('canvas');
+    sunC.width = 256;
+    sunC.height = 128;
+    const sctx = sunC.getContext('2d');
+    const sGrad = sctx.createLinearGradient(0, 0, 0, 128);
+    sGrad.addColorStop(0, 'rgba(255, 248, 226, 0.34)');
+    sGrad.addColorStop(0.55, 'rgba(255, 244, 214, 0.14)');
+    sGrad.addColorStop(1, 'rgba(255, 244, 214, 0)');
+    sctx.fillStyle = sGrad;
+    [14, 98, 182].forEach((sx) => sctx.fillRect(sx, 0, 62, 128));
+    const sunTex = new THREE.CanvasTexture(sunC);
+    sunTex.colorSpace = THREE.SRGBColorSpace;
+    this.daySunPoolMat = new THREE.MeshBasicMaterial({
+      map: sunTex,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    [-6.2, 6.8].forEach((wx) => {
+      const sunPatch = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 2.8), this.daySunPoolMat);
+      sunPatch.rotation.x = -Math.PI / 2;
+      sunPatch.position.set(wx, 0.016, -7.4);
+      sunPatch.userData.skipBatch = true;
+      this.scene.add(sunPatch);
+    });
 
     // 3. 西牆中段精緻開放木書櫃
     this._buildWestBookshelf(-12.42, -3.2);
@@ -854,15 +990,7 @@ export class OfficeBuilder {
   }
 
   _buildCeilingLights() {
-    const woodHousingMat = new THREE.MeshLambertMaterial({ color: 0xBD966E });
-    const wireMat = new THREE.MeshBasicMaterial({ color: 0x6E5D4F });
-    this.ceilingDiffuserMat = new THREE.MeshLambertMaterial({
-      color: 0xFFFDF7,
-      emissive: new THREE.Color(0xFFE5B4),
-      emissiveIntensity: 0.22,
-    });
-
-    // 地面柔暖光暈貼圖
+    // 採無天花板俯視娃娃屋視角：保留夜間地面柔暖光池（移除懸浮半空的吊燈外罩，避免拉近鏡頭時擋住畫面！）
     const gc = document.createElement('canvas');
     gc.width = 128;
     gc.height = 128;
@@ -884,53 +1012,15 @@ export class OfficeBuilder {
       blending: THREE.AdditiveBlending,
     });
 
-    // 長條工作室吊燈（北島、南島、會議室）
-    const linearSpecs = [
-      { x: -6.0, z: -5.4, len: 5.4, poolW: 8.6, poolD: 4.8 },
-      { x: -6.0, z: 0.2, len: 5.4, poolW: 8.6, poolD: 4.8 },
-      { x: 7.5, z: -4.3, len: 3.8, poolW: 7.2, poolD: 4.6 },
+    const poolSpecs = [
+      { x: -6.0, z: -5.4, w: 8.6, d: 4.8 },
+      { x: -6.0, z: 0.2, w: 8.6, d: 4.8 },
+      { x: 7.5, z: -4.3, w: 7.2, d: 4.6 },
+      { x: -4.2, z: 5.6, w: 6.8, d: 6.8 },
+      { x: 7.6, z: 4.8, w: 7.8, d: 7.8 },
     ];
-    linearSpecs.forEach(({ x, z, len, poolW, poolD }) => {
-      const housing = new THREE.Mesh(new THREE.BoxGeometry(len, 0.065, 0.22), woodHousingMat);
-      housing.position.set(x, 3.62, z);
-      this.staticDecorGroup.add(housing);
-
-      const diffuser = new THREE.Mesh(new THREE.BoxGeometry(len - 0.08, 0.036, 0.17), this.ceilingDiffuserMat);
-      diffuser.position.set(x, 3.58, z);
-      this.staticDecorGroup.add(diffuser);
-
-      [-len * 0.36, len * 0.36].forEach((ox) => {
-        const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.55, 6), wireMat);
-        wire.position.set(x + ox, 3.92, z);
-        this.staticDecorGroup.add(wire);
-      });
-
-      const pool = new THREE.Mesh(new THREE.PlaneGeometry(poolW, poolD), this.ceilingPoolMat);
-      pool.rotation.x = -Math.PI / 2;
-      pool.position.set(x, 0.017, z);
-      pool.userData.skipBatch = true;
-      this.scene.add(pool);
-    });
-
-    // 圓盤溫馨吊燈（入口服務台、沙發茶水休憩區）
-    const roundSpecs = [
-      { x: -4.2, z: 5.6, r: 0.56, poolS: 6.8 },
-      { x: 7.6, z: 4.8, r: 0.64, poolS: 7.8 },
-    ];
-    roundSpecs.forEach(({ x, z, r, poolS }) => {
-      const shade = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.82, r, 0.14, 18), woodHousingMat);
-      shade.position.set(x, 3.62, z);
-      this.staticDecorGroup.add(shade);
-
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.94, r * 0.94, 0.03, 18), this.ceilingDiffuserMat);
-      disc.position.set(x, 3.55, z);
-      this.staticDecorGroup.add(disc);
-
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.55, 6), wireMat);
-      rod.position.set(x, 3.94, z);
-      this.staticDecorGroup.add(rod);
-
-      const pool = new THREE.Mesh(new THREE.PlaneGeometry(poolS, poolS), this.ceilingPoolMat);
+    poolSpecs.forEach(({ x, z, w, d }) => {
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(w, d), this.ceilingPoolMat);
       pool.rotation.x = -Math.PI / 2;
       pool.position.set(x, 0.017, z);
       pool.userData.skipBatch = true;
@@ -1062,6 +1152,9 @@ export class OfficeBuilder {
     }
     if (this.ceilingPoolMat) {
       this.ceilingPoolMat.opacity = t * 0.20;
+    }
+    if (this.daySunPoolMat) {
+      this.daySunPoolMat.opacity = (1 - t) * 0.52;
     }
   }
 }

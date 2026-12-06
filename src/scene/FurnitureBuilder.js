@@ -1593,7 +1593,31 @@ export class FurnitureBuilder {
       addBlanket: false,
     });
 
-    // 淺橡木橢圓長桌（已拿掉原本的方形雜誌，只留清爽奶油花瓶！）
+    // 沙發轉角北歐原木黃銅亞麻立燈（提升休憩區溫馨精品氛圍，完全不擋動線！）
+    const floorLamp = new THREE.Group();
+    const flBase = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.22, 0.028, 18), brassMat);
+    flBase.position.y = 0.014;
+    floorLamp.add(flBase);
+    const flStem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 1.56, 10), woodMat);
+    flStem.position.y = 0.79;
+    floorLamp.add(flStem);
+    const flBrassNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.14, 10), brassMat);
+    flBrassNeck.position.y = 1.56;
+    floorLamp.add(flBrassNeck);
+    const flShadeMat = new THREE.MeshStandardMaterial({
+      color: 0xFFF9EC,
+      emissive: new THREE.Color(0xFFE0A8),
+      emissiveIntensity: 0.35,
+      roughness: 0.7,
+    });
+    this.lampGlowMaterials.push(flShadeMat);
+    const flShade = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 0.30, 20), flShadeMat);
+    flShade.position.y = 1.70;
+    floorLamp.add(flShade);
+    floorLamp.position.set(4.15, 0, 3.35);
+    this.scene.add(floorLamp);
+
+    // 淺橡木橢圓長桌（西側配置洞石圓托盤＋花瓶＋香氛蠟燭，東中側保留工讀生奉茶與點心空位！）
     const tableG = new THREE.Group();
     const ovalTop = new THREE.Mesh(new THREE.CylinderGeometry(1.04, 1.04, 0.068, 28), woodMat);
     ovalTop.scale.set(1.0, 1.0, 0.51);
@@ -1621,17 +1645,31 @@ export class FurnitureBuilder {
       tableG.add(leg);
     });
 
-    const vase = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.052, 0.08, 0.19, 12),
-      new THREE.MeshStandardMaterial({ color: 0xFAF4E8, roughness: 0.38 })
+    const stoneTray = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.19, 0.20, 0.018, 20),
+      new THREE.MeshStandardMaterial({ color: 0xEAE0CE, roughness: 0.65 })
     );
-    vase.position.set(-0.56, 0.565, -0.04);
+    stoneTray.position.set(-0.56, 0.483, -0.04);
+    tableG.add(stoneTray);
+
+    const vase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.052, 0.08, 0.19, 14),
+      new THREE.MeshStandardMaterial({ color: 0xFAF4E8, roughness: 0.35 })
+    );
+    vase.position.set(-0.61, 0.58, -0.06);
     tableG.add(vase);
 
     const miniGreens = this._createMiniDeskPlant(2);
-    miniGreens.scale.setScalar(0.82);
-    miniGreens.position.set(-0.56, 0.59, -0.04);
+    miniGreens.scale.setScalar(0.84);
+    miniGreens.position.set(-0.61, 0.605, -0.06);
     tableG.add(miniGreens);
+
+    const candleCup = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.042, 0.038, 0.068, 12),
+      brassMat
+    );
+    candleCup.position.set(-0.46, 0.524, 0.02);
+    tableG.add(candleCup);
 
     tableG.position.set(6.75, 0, 5.75);
     this.scene.add(tableG);
@@ -1793,6 +1831,28 @@ export class FurnitureBuilder {
     upperCounter.position.set(0, 1.02, 0.24);
     upperCounter.receiveShadow = true;
     group.add(upperCounter);
+
+    // 服務台檯面下隱藏式暖白迎賓光帶＋桌面黃銅迎賓鈴
+    const coveGlowMat = new THREE.MeshStandardMaterial({
+      color: 0xFFF7E4,
+      emissive: new THREE.Color(0xFFE0A6),
+      emissiveIntensity: 0.45,
+      roughness: 0.3,
+    });
+    this.lampGlowMaterials.push(coveGlowMat);
+    const coveStrip = new THREE.Mesh(new THREE.BoxGeometry(2.52, 0.022, 0.03), coveGlowMat);
+    coveStrip.position.set(0, 0.972, 0.418);
+    group.add(coveStrip);
+
+    const bellDome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.042, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      brassMat
+    );
+    bellDome.position.set(0.56, 1.062, 0.24);
+    group.add(bellDome);
+    const bellPin = new THREE.Mesh(new THREE.SphereGeometry(0.010, 8, 6), brassMat);
+    bellPin.position.set(0.56, 1.108, 0.24);
+    group.add(bellPin);
 
     const c = document.createElement('canvas');
     c.width = 512;
