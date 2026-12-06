@@ -267,7 +267,7 @@ function buildMeetingSeats() {
       z: -3.16,
       seatY: 0.46,
       rotY: Math.PI,
-      exitPos: { x, z: -2.02 },
+      exitPos: { x, z: -1.82 },
       laptopPos: { x, y: 0.796, z: -3.64, rotY: 0 },
       drinkSpot: { x: Number((x + 0.44).toFixed(2)), y: 0.80, z: -3.65 },
       snackSpot: { x: Number((x - 0.44).toFixed(2)), y: 0.80, z: -3.65 },

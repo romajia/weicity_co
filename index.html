@@ -280,13 +280,14 @@
             <span>在線 <strong id="online-count" class="text-wood-800">1</strong></span>
           </button>
           <span class="text-cream-400">|</span>
-          <span class="inline-flex items-center gap-1" title="今日累計上線人次">
-            <span>📈 今日 <strong id="daily-visit-count" class="text-wood-800">1</strong></span>
-          </span>
-          <span class="text-cream-400">|</span>
-          <button id="btn-top-checkin" class="inline-flex items-center gap-1 hover:text-wood-800 transition" title="入口公佈欄與上班打卡">
-            <span>📋 打卡 <strong id="checkin-count" class="text-wood-800">0</strong></span>
+          <button id="btn-top-visitors" class="inline-flex items-center gap-1 hover:text-wood-800 transition font-medium" title="查看今日參觀訪客（客戶來訪紀錄）">
+            <span>👋 參觀訪客 <strong id="visitor-count" class="text-sage-600">0</strong></span>
           </button>
+          <span class="text-cream-400">|</span>
+          <button id="btn-top-checkin" class="inline-flex items-center gap-1 hover:text-wood-800 transition" title="入口公佈欄與員工上班打卡">
+            <span>📋 員工打卡 <strong id="checkin-count" class="text-wood-800">0</strong></span>
+          </button>
+          <span id="daily-visit-count" class="hidden">1</span>
         </div>
       </div>
     </div>
@@ -524,90 +525,100 @@
     </div>
   </div>
 
-  <!-- 開始畫面：每次進入皆由真人選擇「👋 我是訪客（免登入）」或「🔐 我是 BOSS／員工」 -->
-  <div id="setup-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-wood-800/45 backdrop-blur-[3px]">
-    <div class="w-full max-w-lg max-h-[90dvh] overflow-y-auto custom-scroll bg-cream-50/98 border border-cream-300 rounded-3xl shadow-2xl p-4 sm:p-6" style="-webkit-overflow-scrolling: touch; touch-action: pan-y;">
-      <div class="flex items-start justify-between gap-3 mb-3.5 pb-3 border-b border-cream-300/80">
+  <!-- 開始畫面：實心不透明高對比奶油卡片，每次進入皆選擇「👋 客戶／參觀訪客（免帳密）」或「🔐 BOSS／員工登入（需帳號密碼）」 -->
+  <div id="setup-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4">
+    <div class="modal-card-solid w-full max-w-lg max-h-[90dvh] overflow-y-auto custom-scroll bg-cream-50 border-2 border-cream-300 rounded-3xl shadow-2xl p-4 sm:p-6" style="background-color: #FFFDF9; -webkit-overflow-scrolling: touch; touch-action: pan-y;">
+      <div class="flex items-start justify-between gap-3 mb-3.5 pb-3 border-b border-cream-300">
         <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-cream-100 to-cream-200 border border-cream-300 flex items-center justify-center shadow-sm shrink-0">
+          <div class="w-11 h-11 rounded-2xl bg-cream-200 border border-cream-300 flex items-center justify-center shadow-sm shrink-0">
             <span class="text-xl">🏢</span>
           </div>
           <div>
             <div class="flex items-center gap-1.5 mb-0.5">
-              <span class="inline-block text-[10.5px] font-extrabold px-2.5 py-0.5 rounded-full bg-sage-500/15 text-sage-600 tracking-wide">WEiCiTY_CO STUDIO</span>
-              <span class="inline-block text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-wood-700">多人即時連線</span>
+              <span class="inline-block text-[10.5px] font-extrabold px-2.5 py-0.5 rounded-full bg-sage-500 text-white tracking-wide">WEiCiTY_CO STUDIO</span>
+              <span class="inline-block text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-wood-800 border border-amber-200">多人即時連線</span>
             </div>
             <h2 id="setup-modal-title" class="text-base sm:text-xl font-extrabold text-wood-800">歡迎蒞臨 WEiCiTY_CO 虛擬辦公室</h2>
-            <p class="text-xs text-wood-600 mt-0.5">請先選擇您的<strong>真人入場身分</strong>與造型，即可進入空間互動交流。</p>
+            <p class="text-xs text-wood-700 mt-0.5">客戶與來賓請選<strong>「參觀訪客」</strong>免登入進場；內部成員請以帳號密碼登入。</p>
           </div>
         </div>
-        <button id="btn-close-setup" type="button" class="hidden w-8 h-8 rounded-xl hover:bg-cream-200 text-wood-700 font-bold shrink-0">✕</button>
+        <button id="btn-close-setup" type="button" class="hidden w-8 h-8 rounded-xl bg-cream-200 hover:bg-cream-300 text-wood-800 font-bold shrink-0">✕</button>
       </div>
 
       <form id="setup-form" class="space-y-3.5">
-        <!-- 步驟 1：選擇真人入場身分（訪客真人免登入 vs BOSS／員工登入） -->
+        <!-- 步驟 1：選擇入場身分（參觀訪客免帳密 vs BOSS／員工帳密登入） -->
         <div>
-          <label class="block text-xs font-extrabold text-wood-700 mb-1.5">1. 請選擇您的入場身分</label>
+          <label class="block text-xs font-extrabold text-wood-800 mb-1.5">1. 請選擇您的入場身分</label>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" data-login-mode="guest" class="login-mode-btn active-login-mode p-3 rounded-2xl border border-cream-300 bg-white text-left transition flex flex-col gap-0.5">
+            <button type="button" data-login-mode="guest" class="login-mode-btn active-login-mode p-3 rounded-2xl border-2 border-cream-300 bg-cream-100 text-left transition flex flex-col gap-0.5">
               <div class="flex items-center justify-between gap-1">
-                <span class="text-xs sm:text-sm font-extrabold">👋 我是訪客</span>
-                <span class="mode-pill text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sage-500/15 text-sage-600">免登入</span>
+                <span class="text-xs sm:text-sm font-extrabold">👋 參觀訪客</span>
+                <span class="mode-pill text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sage-500 text-white">客戶免登入</span>
               </div>
-              <span class="mode-sub text-[11px] opacity-85 leading-snug">真人來賓自由參觀、入座沙發與聊天</span>
+              <span class="mode-sub text-[11px] opacity-90 leading-snug">免打卡・自動登記來訪並自由參觀互動</span>
             </button>
-            <button type="button" data-login-mode="boss" class="login-mode-btn p-3 rounded-2xl border border-cream-300 bg-white text-left transition flex flex-col gap-0.5">
+            <button type="button" data-login-mode="boss" class="login-mode-btn p-3 rounded-2xl border-2 border-cream-300 bg-cream-100 text-left transition flex flex-col gap-0.5">
               <div class="flex items-center justify-between gap-1">
                 <span class="text-xs sm:text-sm font-extrabold">🔐 BOSS／員工</span>
-                <span class="mode-pill text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-cream-200 text-wood-700">內部成員</span>
+                <span class="mode-pill text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-cream-300 text-wood-800">需帳號密碼</span>
               </div>
-              <span class="mode-sub text-[11px] opacity-85 leading-snug">創辦人 BOSS 與公司團隊夥伴登入</span>
+              <span class="mode-sub text-[11px] opacity-90 leading-snug">創辦人 BOSS 與公司團隊夥伴帳密登入</span>
             </button>
           </div>
         </div>
 
-        <!-- 真人訪客設定區（預設顯示） -->
-        <div id="setup-guest-panel" class="space-y-2 p-3.5 rounded-2xl bg-emerald-50/65 border border-sage-400/50">
+        <!-- 客戶／參觀訪客設定區（預設顯示，實心淺綠底清晰易讀） -->
+        <div id="setup-guest-panel" class="space-y-2 p-3.5 rounded-2xl bg-[#EEF6F0] border border-sage-400">
           <div class="flex items-center justify-between gap-2">
-            <label class="block text-xs font-extrabold text-wood-800" for="input-guest-name">您的訪客稱呼（顯示於真人角色頭頂名牌）</label>
-            <span class="px-2 py-0.5 rounded-full bg-sage-600 text-white text-[10px] font-bold shrink-0">真人玩家操控</span>
+            <label class="block text-xs font-extrabold text-wood-800" for="input-guest-name">您的稱呼／公司名稱（顯示於頭頂與今日訪客名單）</label>
+            <span class="px-2 py-0.5 rounded-full bg-sage-600 text-white text-[10px] font-bold shrink-0">免員工打卡</span>
           </div>
-          <input id="input-guest-name" type="text" maxlength="14" placeholder="請輸入您的暱稱（未填預設為「來訪貴賓」）" class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2 text-sm text-wood-800 focus:outline-none focus:ring-2 focus:ring-sage-500" />
+          <input id="input-guest-name" type="text" maxlength="16" placeholder="例如：王先生、陳總監（未填預設為「貴賓客戶」）" class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2 text-sm text-wood-800 focus:outline-none focus:ring-2 focus:ring-sage-500" />
           <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <span class="text-[11px] text-wood-600">快速帶入：</span>
-            <button type="button" data-guest-preset="來訪貴賓" class="guest-preset-chip px-2 py-0.5 rounded-lg bg-white hover:bg-cream-100 border border-cream-300 text-[11px] font-semibold text-wood-700 transition">來訪貴賓</button>
-            <button type="button" data-guest-preset="合作夥伴" class="guest-preset-chip px-2 py-0.5 rounded-lg bg-white hover:bg-cream-100 border border-cream-300 text-[11px] font-semibold text-wood-700 transition">合作夥伴</button>
-            <button type="button" data-guest-preset="品牌客戶" class="guest-preset-chip px-2 py-0.5 rounded-lg bg-white hover:bg-cream-100 border border-cream-300 text-[11px] font-semibold text-wood-700 transition">品牌客戶</button>
-            <button type="button" data-guest-preset="參觀朋友" class="guest-preset-chip px-2 py-0.5 rounded-lg bg-white hover:bg-cream-100 border border-cream-300 text-[11px] font-semibold text-wood-700 transition">參觀朋友</button>
+            <span class="text-[11px] font-semibold text-wood-700">快速帶入：</span>
+            <button type="button" data-guest-preset="貴賓客戶" class="guest-preset-chip px-2.5 py-0.5 rounded-lg bg-white hover:bg-cream-200 border border-cream-300 text-[11px] font-bold text-wood-800 transition">貴賓客戶</button>
+            <button type="button" data-guest-preset="合作夥伴" class="guest-preset-chip px-2.5 py-0.5 rounded-lg bg-white hover:bg-cream-200 border border-cream-300 text-[11px] font-bold text-wood-800 transition">合作夥伴</button>
+            <button type="button" data-guest-preset="預約來賓" class="guest-preset-chip px-2.5 py-0.5 rounded-lg bg-white hover:bg-cream-200 border border-cream-300 text-[11px] font-bold text-wood-800 transition">預約來賓</button>
           </div>
           <div id="setup-guest-error" class="hidden text-[11px] font-bold text-rose-600"></div>
         </div>
 
-        <!-- BOSS 與員工內部登入區 -->
-        <div id="setup-boss-panel" class="hidden space-y-3 p-3.5 rounded-2xl bg-cream-100 border border-cream-300">
+        <!-- BOSS 與員工內部帳密登入區（強制驗證帳號＋密碼） -->
+        <div id="setup-boss-panel" class="hidden space-y-2.5 p-3.5 rounded-2xl bg-cream-100 border border-cream-300">
           <div class="space-y-1.5">
-            <div class="text-[11px] font-extrabold text-wood-700">👑 BOSS 創辦人專屬帳號</div>
-            <div id="boss-identity-grid" class="grid grid-cols-2 gap-2"></div>
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-extrabold text-wood-800">⚡ 點選可快速帶入帳號（仍須輸入密碼驗證）</span>
+            </div>
+            <div id="boss-identity-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
           </div>
 
-          <div id="human-staff-section" class="hidden pt-2 border-t border-cream-300 space-y-1.5">
-            <div class="text-[11px] font-bold text-sage-600">🧑‍💼 後台已綁定真人同仁帳號</div>
+          <div id="human-staff-section" class="hidden pt-1.5 border-t border-cream-300 space-y-1">
+            <div class="text-[11px] font-bold text-sage-600">🧑‍💼 後台已綁定同仁帳號</div>
             <div id="human-staff-list" class="flex flex-wrap gap-1.5"></div>
           </div>
 
           <div class="pt-2 border-t border-cream-300 space-y-2">
-            <div class="text-[11px] font-extrabold text-wood-700">🧑‍💼 員工帳號與職務登入</div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input id="input-staff-account" type="text" maxlength="16" placeholder="輸入員工帳號或姓名" class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-wood-400" />
-              <select id="select-staff-role" class="w-full bg-white border border-cream-300 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-wood-800 focus:outline-none focus:ring-2 focus:ring-wood-400">
-                <option value="團隊同仁">職稱：團隊同仁</option>
-                <option value="創意總監">創意總監</option>
-                <option value="UI/UX 設計師">UI/UX 設計師</option>
-                <option value="視覺設計師">視覺設計師</option>
+              <div>
+                <label class="block text-[11px] font-extrabold text-wood-800 mb-1" for="input-staff-account">登入帳號</label>
+                <input id="input-staff-account" type="text" maxlength="20" autocomplete="username" placeholder="如 maja、ezlife、staff01" class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2 text-xs sm:text-sm text-wood-800 focus:outline-none focus:ring-2 focus:ring-wood-400" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold text-wood-800 mb-1" for="input-staff-password">登入密碼</label>
+                <input id="input-staff-password" type="password" maxlength="32" autocomplete="current-password" placeholder="請輸入登入密碼" class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2 text-xs sm:text-sm text-wood-800 focus:outline-none focus:ring-2 focus:ring-wood-400" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-wood-700 mb-1" for="select-staff-role">員工顯示職稱（BOSS 帳號將自動套用創辦人頭銜）</label>
+              <select id="select-staff-role" class="w-full bg-white border border-cream-300 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm text-wood-800 focus:outline-none focus:ring-2 focus:ring-wood-400">
+                <option value="自動依帳號職稱">自動依帳號預設職稱</option>
                 <option value="專案經理 PM">專案經理 PM</option>
+                <option value="UI/UX 設計師">UI/UX 設計師</option>
+                <option value="全端工程師">全端工程師</option>
+                <option value="創意總監">創意總監</option>
+                <option value="視覺設計師">視覺設計師</option>
                 <option value="品牌行銷">品牌行銷</option>
                 <option value="文創主編">文創主編</option>
-                <option value="全端工程師">全端工程師</option>
                 <option value="前端工程師">前端工程師</option>
                 <option value="後端工程師">後端工程師</option>
                 <option value="產品企劃">產品企劃</option>
@@ -615,19 +626,19 @@
                 <option value="空間設計師">空間設計師</option>
               </select>
             </div>
-            <div id="setup-staff-error" class="hidden text-[11px] font-bold text-rose-600"></div>
+            <div id="setup-staff-error" class="hidden text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-1.5"></div>
           </div>
         </div>
 
         <!-- 步驟 2：挑選您的真人 Q 版造型 -->
         <div>
-          <label class="block text-xs font-extrabold text-wood-700 mb-1.5">2. 挑選您的真人角色外觀</label>
+          <label class="block text-xs font-extrabold text-wood-800 mb-1.5">2. 挑選您的真人角色外觀</label>
           <div id="avatar-preset-grid" class="grid grid-cols-2 gap-2.5"></div>
         </div>
 
         <div class="pt-1 flex flex-col gap-2">
           <button type="submit" id="btn-save-profile" class="w-full px-6 py-3 rounded-2xl bg-sage-600 hover:bg-sage-500 text-white text-sm font-extrabold shadow-md transition active:scale-95">
-            👋 以真人訪客身分進入辦公室 ✨
+            👋 以參觀訪客身分進入辦公室 ✨
           </button>
         </div>
       </form>
@@ -676,12 +687,12 @@
     </div>
   </div>
 
-  <!-- 彈窗：入口打卡牆與公司公佈欄 -->
-  <div id="bulletin-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4 bg-wood-800/35">
-    <div class="w-full max-w-lg max-h-[88vh] flex flex-col bg-cream-50 border border-cream-300 rounded-3xl shadow-2xl overflow-hidden">
-      <div class="px-5 py-3.5 bg-cream-200/80 border-b border-cream-300 flex items-center justify-between">
+  <!-- 彈窗：公司公佈欄・員工出勤打卡與今日參觀訪客紀錄 -->
+  <div id="bulletin-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="modal-card-solid w-full max-w-lg max-h-[88vh] flex flex-col bg-cream-50 border-2 border-cream-300 rounded-3xl shadow-2xl overflow-hidden" style="background-color: #FFFDF9;">
+      <div class="px-5 py-3.5 bg-cream-200 border-b border-cream-300 flex items-center justify-between">
         <div>
-          <h2 class="text-base font-extrabold text-wood-800">📋 WEiCiTY_CO 打卡牆與公佈欄</h2>
+          <h2 class="text-base font-extrabold text-wood-800">📋 WEiCiTY_CO 公佈欄・來訪與出勤</h2>
           <p id="bulletin-date" class="text-[11px] text-wood-600"></p>
         </div>
         <button id="btn-close-bulletin" class="w-8 h-8 rounded-xl hover:bg-cream-300 text-wood-700 font-bold">✕</button>
@@ -697,23 +708,29 @@
           <div id="bulletin-announcements-list" class="space-y-2.5"></div>
         </div>
 
-        <!-- 打卡區塊 -->
-        <div class="rounded-2xl bg-gradient-to-br from-cream-100 to-cream-200/70 border border-cream-300 p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <!-- 出勤與訪客狀態橫幅（員工顯示打卡按鈕；客戶訪客免打卡顯示歡迎訊息） -->
+        <div class="rounded-2xl bg-cream-100 border border-cream-300 p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div>
-            <div class="text-xs font-bold text-wood-600">今日辦公出勤統計</div>
-            <div class="text-lg font-extrabold text-wood-800 mt-0.5">
-              今日打卡 <span id="bulletin-checkin-total" class="text-sage-600">0</span> 人・在線 <span id="bulletin-online-total" class="text-wood-600">1</span> 人
+            <div class="text-xs font-bold text-wood-600">今日空間動態統計</div>
+            <div class="text-base sm:text-lg font-extrabold text-wood-800 mt-0.5">
+              👋 參觀訪客 <span id="bulletin-visitor-total" class="text-sage-600">0</span> 位・📋 員工打卡 <span id="bulletin-checkin-total" class="text-wood-800">0</span> 人・在線 <span id="bulletin-online-total" class="text-wood-600">1</span> 人
             </div>
             <div id="bulletin-my-status" class="text-xs text-wood-600 mt-1">今天尚未打卡，點右側按鈕完成上班報到！</div>
           </div>
           <button id="btn-do-checkin" class="w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-sage-500 hover:bg-sage-600 text-white text-sm font-extrabold shadow-md transition active:scale-95 shrink-0">
-            🔔 上班打卡
+            🔔 員工打卡
           </button>
         </div>
 
-        <!-- 今日打卡同事清單 -->
-        <div>
-          <h3 class="text-xs font-bold text-wood-700 mb-2">✨ 今日已打卡同事</h3>
+        <!-- 1. 今日參觀訪客（客戶來訪紀錄，讓 BOSS 一目了然今天有哪些客戶上來） -->
+        <div class="p-3.5 rounded-2xl bg-[#EEF6F0] border border-sage-400/60">
+          <h3 class="text-xs font-extrabold text-sage-600 mb-2">👋 今日參觀訪客（客戶來訪紀錄・免打卡）</h3>
+          <div id="bulletin-visitor-list" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- 2. 今日已打卡員工清單 -->
+        <div class="p-3.5 rounded-2xl bg-cream-100 border border-cream-300">
+          <h3 class="text-xs font-extrabold text-wood-700 mb-2">🧑‍💼 今日已打卡員工</h3>
           <div id="bulletin-checkin-list" class="flex flex-wrap gap-1.5"></div>
         </div>
       </div>
@@ -804,6 +821,10 @@
               </div>
             </div>
             <div class="pt-1">
+              <div class="text-[11px] font-bold text-wood-700 mb-1.5">👋 今日參觀訪客（客戶來訪名單）</div>
+              <div id="admin-today-visitors" class="flex flex-wrap gap-1.5 p-2.5 rounded-xl bg-white border border-cream-300 min-h-[38px] items-center"></div>
+            </div>
+            <div class="pt-1">
               <div class="text-[11px] font-bold text-wood-600 mb-1.5">近 7 日上線趨勢</div>
               <div id="stat-7day-bars" class="pt-1 flex items-end justify-between gap-1.5 h-20 px-2 rounded-xl bg-white/80 border border-cream-300/70 pb-1.5"></div>
             </div>
@@ -869,12 +890,20 @@
             </div>
 
             <div id="superadmin-accounts-section" class="hidden space-y-3 p-3.5 rounded-2xl bg-cream-100 border border-cream-300">
-              <div class="text-xs font-extrabold text-wood-700">🛡️ 管理員帳號管理（最高管理員專屬）</div>
+              <div class="text-xs font-extrabold text-wood-700">🛡️ BOSS／員工／管理員帳號密碼管理（輸入現有帳號可直接重設密碼）</div>
               <div id="admin-accounts-list" class="space-y-1.5"></div>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <input id="new-admin-username" type="text" placeholder="新管理員帳號" class="bg-white border border-cream-300 rounded-xl px-3 py-2 text-xs" />
-                <input id="new-admin-password" type="password" placeholder="初始密碼（≥6字）" class="bg-white border border-cream-300 rounded-xl px-3 py-2 text-xs" />
-                <button id="btn-add-admin" class="px-3 py-2 rounded-xl bg-sage-500 hover:bg-sage-600 text-white text-xs font-bold">新增管理員</button>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input id="new-admin-username" type="text" placeholder="帳號名稱（如 staff04）" class="bg-white border border-cream-300 rounded-xl px-3 py-2 text-xs" />
+                <input id="new-admin-password" type="password" placeholder="設定密碼（至少 6 字元）" class="bg-white border border-cream-300 rounded-xl px-3 py-2 text-xs" />
+                <select id="new-admin-role-type" class="bg-white border border-cream-300 rounded-xl px-2.5 py-2 text-xs text-wood-800">
+                  <option value="staff">身分：員工（僅登入辦公室）</option>
+                  <option value="boss">身分：BOSS（辦公室＋後台權限）</option>
+                  <option value="admin">身分：管理員（後台管理權限）</option>
+                </select>
+                <div class="flex gap-2">
+                  <input id="new-admin-jobtitle" type="text" placeholder="職稱（如 品牌行銷）" class="flex-1 bg-white border border-cream-300 rounded-xl px-3 py-2 text-xs" />
+                  <button id="btn-add-admin" type="button" class="px-3.5 py-2 rounded-xl bg-sage-600 hover:bg-sage-500 text-white text-xs font-bold shrink-0">新增／重設</button>
+                </div>
               </div>
             </div>
           </section>

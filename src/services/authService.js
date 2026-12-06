@@ -1,18 +1,61 @@
 /**
- * 管理員驗證與帳號管理服務
- * - 採用 Web Crypto API 加鹽 SHA-256 雜湊（絕不以明文儲存任何密碼）
- * - 登入工作階段僅存於 sessionStorage，關閉分頁即自動登出
+ * 身分驗證與帳號安全服務 (AuthService)
+ * - 採用 Web Crypto API 加鹽 SHA-256 雜湊（程式碼與雲端資料庫皆不儲存明文密碼）
+ * - 同時支援：
+ *   1. 開始畫面「🔐 BOSS／員工登入」（需帳號＋密碼驗證）
+ *   2. 右上角「⚙️ 管理員安全後台」（僅限 superadmin / admin / boss 進入，一般員工不可進入後台）
  */
 
 const ADMIN_SESSION_KEY = 'weicity_admin_session_v1';
 
-// 預設最高權限管理員（密碼已預先加鹽 SHA-256 雜湊，程式碼不含明文密碼）
+// 預設系統管理員、兩位創辦人 BOSS 與暫時員工測試帳號（皆以加鹽 SHA-256 雜湊儲存）
 export const DEFAULT_ADMIN_SEED = {
   admin: {
     username: 'admin',
     role: 'superadmin',
+    jobTitle: '最高管理員',
     salt: 'weicity_salt_2026_v1',
     hash: '368e32107a89cf7ce61eb83ec8889cf206c3ea3f05357259963d3550d0db107a',
+    createdAt: 1735689600000,
+  },
+  maja: {
+    username: 'maja',
+    role: 'boss',
+    jobTitle: '創辦人 BOSS',
+    salt: 'weicity_member_salt_2026',
+    hash: 'e54fb251f1e90bea6a22a111693a47e43a016a96844b42b9e96c876fbb430fd9',
+    createdAt: 1735689600000,
+  },
+  ezlife: {
+    username: 'ezlife',
+    role: 'boss',
+    jobTitle: '共同創辦人 BOSS',
+    salt: 'weicity_member_salt_2026',
+    hash: '23a6c2f68bdf2731c19e9f9cd45abc3491898383b7f79b299fb5c5f9f29ec5ae',
+    createdAt: 1735689600000,
+  },
+  staff01: {
+    username: 'staff01',
+    role: 'staff',
+    jobTitle: '專案經理 PM',
+    salt: 'weicity_member_salt_2026',
+    hash: 'da147054da67dc45a6f881698ebf21cadd6e92c9672d863c4901edae6c33bd42',
+    createdAt: 1735689600000,
+  },
+  staff02: {
+    username: 'staff02',
+    role: 'staff',
+    jobTitle: 'UI/UX 設計師',
+    salt: 'weicity_member_salt_2026',
+    hash: 'da147054da67dc45a6f881698ebf21cadd6e92c9672d863c4901edae6c33bd42',
+    createdAt: 1735689600000,
+  },
+  staff03: {
+    username: 'staff03',
+    role: 'staff',
+    jobTitle: '全端工程師',
+    salt: 'weicity_member_salt_2026',
+    hash: 'da147054da67dc45a6f881698ebf21cadd6e92c9672d863c4901edae6c33bd42',
     createdAt: 1735689600000,
   },
 };
@@ -117,12 +160,48 @@ export class AuthService {
 
   async getAdminTable() {
     const table = await this.sync.getAdmins();
-    if (!table || Object.keys(table).length === 0) {
-      return { ...DEFAULT_ADMIN_SEED };
-    }
-    return table;
+    // 將預設種子與雲端帳號表合併，確保預設 BOSS／員工帳號立即可用且支援雲端改密覆寫
+    return { ...DEFAULT_ADMIN_SEED, ...(table || {}) };
   }
 
+  /**
+   * 開始畫面「🔐 BOSS／員工登入」帳密驗證
+   */
+  async loginMember(username, password, customJobTitle = '') {
+    const cleanUser = (username || '').trim().toLowerCase();
+    if (!cleanUser || !password) {
+      return { ok: false, error: '請輸入完整的 BOSS／員工帳號與密碼！' };
+    }
+    const table = await this.getAdminTable();
+    const record = table[cleanUser];
+    if (!record || !record.salt || !record.hash) {
+      return { ok: false, error: '帳號或密碼錯誤，請重新確認！' };
+    }
+    const computed = await hashPassword(password, record.salt);
+    if (computed !== record.hash) {
+      return { ok: false, error: '帳號或密碼錯誤，請重新確認！' };
+    }
+
+    const isBoss = record.role === 'boss';
+    const resolvedTitle = isBoss
+      ? (record.jobTitle || '創辦人 BOSS')
+      : (customJobTitle && customJobTitle !== '自動依帳號職稱'
+          ? customJobTitle
+          : (record.jobTitle || '團隊同仁'));
+
+    return {
+      ok: true,
+      member: {
+        username: record.username,
+        accountRole: record.role,
+        jobTitle: resolvedTitle,
+      },
+    };
+  }
+
+  /**
+   * 右上角「⚙️ 管理員安全後台」登入驗證（僅限 superadmin / admin / boss）
+   */
   async login(username, password) {
     const cleanUser = (username || '').trim().toLowerCase();
     if (!cleanUser || !password) {
@@ -133,13 +212,16 @@ export class AuthService {
     if (!record || !record.salt || !record.hash) {
       return { ok: false, error: '帳號或密碼錯誤。' };
     }
+    if (record.role === 'staff') {
+      return { ok: false, error: '一般員工帳號僅供進入辦公室，無管理後台權限。' };
+    }
     const computed = await hashPassword(password, record.salt);
     if (computed !== record.hash) {
       return { ok: false, error: '帳號或密碼錯誤。' };
     }
     const session = {
       username: record.username,
-      role: record.role || 'admin',
+      role: record.role === 'boss' ? 'superadmin' : (record.role || 'admin'),
       loginAt: Date.now(),
     };
     sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(session));
@@ -173,51 +255,49 @@ export class AuthService {
     return { ok: true };
   }
 
-  async addAdmin(username, password) {
+  async upsertAccount(username, password, roleType = 'staff', jobTitle = '團隊同仁') {
     const session = this.getSession();
     if (!session || session.role !== 'superadmin') {
-      return { ok: false, error: '僅最高權限管理員可新增帳號。' };
+      return { ok: false, error: '僅最高權限管理員或 BOSS 可新增／重設帳號。' };
     }
     const cleanUser = (username || '').trim().toLowerCase();
-    if (!/^[a-z0-9_-]{3,20}$/.test(cleanUser)) {
-      return { ok: false, error: '帳號須為 3~20 碼英數字、底線或連字號。' };
+    if (!/^[a-z0-9_-]{2,20}$/.test(cleanUser)) {
+      return { ok: false, error: '帳號須為 2~20 碼英數字、底線或連字號。' };
     }
     if (!password || password.length < 6) {
       return { ok: false, error: '密碼長度至少需 6 個字元。' };
     }
     const table = await this.getAdminTable();
-    if (table[cleanUser]) {
-      return { ok: false, error: '該管理員帳號已存在。' };
-    }
     const salt = generateSalt(16);
     const hash = await hashPassword(password, salt);
+    const validRole = ['boss', 'admin', 'staff'].includes(roleType) ? roleType : 'staff';
     table[cleanUser] = {
       username: cleanUser,
-      role: 'admin',
+      role: cleanUser === 'admin' ? 'superadmin' : validRole,
+      jobTitle: (jobTitle || (validRole === 'boss' ? '創辦人 BOSS' : '團隊同仁')).trim().slice(0, 20),
       salt,
       hash,
-      createdAt: Date.now(),
+      createdAt: table[cleanUser]?.createdAt || Date.now(),
+      updatedAt: Date.now(),
     };
     await this.sync.saveAdmins(table);
     return { ok: true };
   }
 
-  async removeAdmin(username) {
+  async addAdmin(username, password, roleType = 'staff', jobTitle = '團隊同仁') {
+    return this.upsertAccount(username, password, roleType, jobTitle);
+  }
+
+  async deleteAdmin(username) {
     const session = this.getSession();
     if (!session || session.role !== 'superadmin') {
-      return { ok: false, error: '僅最高權限管理員可刪除帳號。' };
+      return { ok: false, error: '僅最高權限管理員或 BOSS 可刪除帳號。' };
     }
     const cleanUser = (username || '').trim().toLowerCase();
-    if (cleanUser === session.username) {
-      return { ok: false, error: '無法刪除目前登入中的帳號。' };
+    if (cleanUser === 'admin' || cleanUser === 'maja' || cleanUser === 'ezlife') {
+      return { ok: false, error: '核心創辦人與最高管理員帳號不可刪除（可直接重設密碼）。' };
     }
     const table = await this.getAdminTable();
-    if (!table[cleanUser]) {
-      return { ok: false, error: '找不到指定帳號。' };
-    }
-    if (table[cleanUser].role === 'superadmin') {
-      return { ok: false, error: '無法刪除最高權限管理員。' };
-    }
     delete table[cleanUser];
     await this.sync.saveAdmins(table);
     return { ok: true };

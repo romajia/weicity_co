@@ -12,6 +12,7 @@ export class UIManager {
 
     this.syncBadge = document.getElementById('sync-mode-badge');
     this.onlineCountEl = document.getElementById('online-count');
+    this.visitorCountEl = document.getElementById('visitor-count');
     this.dailyVisitCountEl = document.getElementById('daily-visit-count');
     this.checkinCountEl = document.getElementById('checkin-count');
     this.renderCapNote = document.getElementById('render-cap-note');
@@ -20,6 +21,7 @@ export class UIManager {
     this.onlineListBody = document.getElementById('online-list-body');
     this.btnOnlineList = document.getElementById('btn-online-list');
     this.btnCloseOnline = document.getElementById('btn-close-online');
+    this.btnTopVisitors = document.getElementById('btn-top-visitors');
     this.btnTopCheckin = document.getElementById('btn-top-checkin');
 
     this.camButtons = Array.from(document.querySelectorAll('.cam-btn'));
@@ -71,6 +73,7 @@ export class UIManager {
   _bindEvents() {
     this.btnOnlineList.addEventListener('click', () => this.toggleOnlineDrawer());
     this.btnCloseOnline.addEventListener('click', () => this.closeOnlineDrawer());
+    this.btnTopVisitors?.addEventListener('click', () => this.cb.onOpenBulletin?.());
     this.btnTopCheckin.addEventListener('click', () => this.cb.onOpenBulletin?.());
 
     this.camButtons.forEach((btn) => {
@@ -232,8 +235,11 @@ export class UIManager {
     // 已依需求移除四種工作狀態按鈕
   }
 
-  updateCounts({ totalOnline, maxRemote, checkinCount, dailyVisits }) {
+  updateCounts({ totalOnline, maxRemote, checkinCount, visitorCount = 0, dailyVisits }) {
     this.onlineCountEl.textContent = String(totalOnline);
+    if (this.visitorCountEl) {
+      this.visitorCountEl.textContent = String(visitorCount);
+    }
     if (this.dailyVisitCountEl && dailyVisits !== undefined) {
       this.dailyVisitCountEl.textContent = String(dailyVisits);
     }

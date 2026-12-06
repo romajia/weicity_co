@@ -229,16 +229,32 @@ export class NPCManager {
   /**
    * BOSS 或玩家點擊某位工位 NPC 聊他的專業領域
    */
-  interactWithStaffNpc(seatId, visitorName = 'BOSS', visitorPos = null) {
+  interactWithStaffNpc(seatId, visitorName = 'BOSS', visitorPos = null, isGuest = false) {
     const staff = this.staffNpcs.get(seatId);
     if (!staff) return null;
 
-    const line = staff.bossLines[staff.lineIdx % staff.bossLines.length];
+    const line = isGuest
+      ? `${visitorName}您好！歡迎蒞臨參觀，我是負責「${staff.specialty}」的 ${staff.npcName} ✨`
+      : staff.bossLines[staff.lineIdx % staff.bossLines.length];
     staff.lineIdx += 1;
 
-    // 若站在旁邊聊天，微微轉身面向 BOSS 並親切揮手
-    if (!staff.seated && visitorPos) {
-      staff.rotY = Math.atan2(visitorPos.x - staff.x, visitorPos.z - staff.z);
+    // 若原本背對走道坐著辦公，禮貌起身站到椅旁正面迎接（徹底避免坐在椅上 180° 轉身雙腳穿出椅背！）
+    if (staff.seated) {
+      this._standUpStaff(staff, 0.36);
+      staff.mode = 'walk_break';
+      staff.waitTimer = 4.8;
+      staff.stepQueue = [];
+    }
+
+    if (visitorPos) {
+      const dx = visitorPos.x - staff.x;
+      const dz = visitorPos.z - staff.z;
+      const faceAng = Math.atan2(dx, Math.abs(dz) < 0.35 ? 0.58 : dz);
+      staff.rotY = faceAng;
+      staff.talkRotY = faceAng;
+      staff.talkTimer = 4.8;
+      staff.avatar.root.position.set(staff.x, 0, staff.z);
+      staff.avatar.root.rotation.y = faceAng;
     }
     staff.avatar.triggerEmote('wave');
     staff.bubble = { text: line, ts: Date.now() };
@@ -251,13 +267,56 @@ export class NPCManager {
       specialty: staff.specialty,
       reply: line,
       visitorName,
+      x: staff.x,
+      z: staff.z,
+      rotY: staff.rotY,
     };
+  }
+
+  interactWithReceptionist(visitorPos = null) {
+    if (!this.receptionist) return;
+    if (visitorPos) {
+      const recPos = INTERACTABLES.receptionDesk.npcPos;
+      this.receptionist.avatar.root.rotation.y = Math.atan2(visitorPos.x - recPos.x, visitorPos.z - recPos.z);
+    }
+    this.receptionist.avatar.triggerEmote('wave');
+    this._setReceptionBubble('您好！很高興為您服務，需要預約諮詢請點擊下方按鈕開啟日曆 📅');
+  }
+
+  interactWithIntern(visitorPos = null) {
+    const st = this.internState;
+    if (!st) return;
+    st.waitTimer = Math.max(st.waitTimer || 0, 3.2);
+    if (visitorPos) {
+      st.rotY = Math.atan2(visitorPos.x - st.x, visitorPos.z - st.z);
+      this.intern.avatar.root.rotation.y = st.rotY;
+    }
+    this.intern.avatar.triggerEmote('wave');
+    this._setInternBubble('嗨！需要我幫忙澆花或巡收桌上的咖啡杯嗎？🧑‍🔧✨');
+  }
+
+  _standUpStaff(staff, offsetSide = 0) {
+    const prevSeatId = staff.activeSeatId || staff.seatId;
+    const prevSeat = prevSeatId ? SEAT_MAP[prevSeatId] : null;
+    staff.seated = false;
+    staff.activeSeatId = null;
+    staff.activityTyping = false;
+    staff.talkTimer = 0;
+    if (prevSeat) {
+      const safe = this._findNonOverlappingStandSpot(prevSeat.exitPos.x + offsetSide, prevSeat.exitPos.z, staff.uid);
+      staff.x = safe.x;
+      staff.z = safe.z;
+    } else {
+      const safe = this.collision.findNearestWalkable(staff.x, staff.z);
+      staff.x = safe.x;
+      staff.z = safe.z;
+    }
   }
 
   /**
    * 若真人玩家／BOSS 點擊任何目前由 NPC 坐著或預約前往的位子（工位／會議室／沙發），NPC 立即貼心禮讓不重疊！
    */
-  askStaffToYieldSeat(seatId) {
+  askStaffToYieldSeat(seatId, isGuest = false) {
     const targetSeat = SEAT_MAP[seatId];
     if (!targetSeat) return;
 
@@ -269,19 +328,18 @@ export class NPCManager {
       staff.reservedSeatId = null;
 
       if (staff.seated) {
-        staff.seated = false;
-        staff.activeSeatId = null;
-        staff.activityTyping = false;
-        // 起身退到 exitPos 側邊 0.72m 空曠處，絕不擋在正要入座的玩家路線上！
-        const sideStep = this.collision.findNearestWalkable(targetSeat.exitPos.x + 0.75, targetSeat.exitPos.z);
-        staff.x = sideStep.x;
-        staff.z = sideStep.z;
+        this._standUpStaff(staff, 0.72);
       }
 
       const homeSeat = SEAT_MAP[staff.seatId];
       if (wasHomeSeat) {
         staff.mode = 'walk_break';
-        staff.bubble = { text: 'BOSS 請坐！我先去沙發茶水區走走放鬆一下 ☕', ts: Date.now() };
+        staff.bubble = {
+          text: isGuest
+            ? '歡迎請坐體驗看看！我先去沙發茶水區走走 ☕'
+            : '請坐請坐！我先去沙發茶水區走走放鬆一下 ☕',
+          ts: Date.now(),
+        };
         staff.waitTimer = 0;
         staff.stepQueue = [
           { type: 'walk', target: { x: 9.6, z: 4.4 }, lookAt: { x: 11.8, z: 4.4 } },
@@ -305,7 +363,8 @@ export class NPCManager {
 
     if (staff.seated && staff.activeSeatId && SEAT_MAP[staff.activeSeatId]) {
       const curSeat = SEAT_MAP[staff.activeSeatId];
-      return this._findNonOverlappingStandSpot(curSeat.exitPos.x, curSeat.exitPos.z, staff.uid);
+      // 微偏 0.36m 站立，讓玩家與入座角色正面對望時鏡頭能同時拍到雙方正臉！
+      return this._findNonOverlappingStandSpot(curSeat.exitPos.x - 0.36, curSeat.exitPos.z, staff.uid);
     }
 
     // 若 NPC 正在走道／茶水間站立，取距離他 0.92m 的安全交談站點，絕不走進他身體裡重疊！
@@ -699,10 +758,17 @@ export class NPCManager {
         if (!staff.seated) {
           this._applyPersonalSpace(staff, staff.uid, dt);
         }
+        if (staff.talkTimer > 0) {
+          staff.talkTimer = Math.max(0, staff.talkTimer - dt);
+          staff.rotY = staff.talkRotY ?? staff.rotY;
+          if (staff.talkTimer === 0 && homeSeat && staff.seated) {
+            staff.rotY = homeSeat.rotY;
+          }
+        }
         staff.typingPulse += dt;
         // 坐著辦公的靜態 NPC 採 30Hz 隔幀更新骨骼動畫（視覺完全流暢、省一半 CPU 計算！）
-        if (this._frameParity || staff.avatar.emoteTimer > 0 || !staff.seated) {
-          const isTyping = staff.seated && (Math.sin(staff.typingPulse * 0.7) > -0.25);
+        if (this._frameParity || staff.avatar.emoteTimer > 0 || staff.talkTimer > 0 || !staff.seated) {
+          const isTyping = staff.seated && !(staff.talkTimer > 0) && (Math.sin(staff.typingPulse * 0.7) > -0.25);
           staff.avatar.root.position.set(staff.x, 0, staff.z);
           staff.avatar.root.rotation.y = staff.rotY;
           staff.avatar.updateAnimation(this._frameParity ? dt * 2 : dt, {
@@ -737,8 +803,13 @@ export class NPCManager {
         if (homeSeat && !humanOccupiedSeats.has(staff.seatId) && !claimedSeatsThisFrame.has(staff.seatId)) {
           const distHome = Math.hypot(staff.x - homeSeat.exitPos.x, staff.z - homeSeat.exitPos.z);
           if (distHome > 1.25) {
-            staff.seated = false;
-            staff.activeSeatId = null;
+            // 若原本坐在會議椅或沙發上，務必先脫離椅子碰撞區至安全起身點再開始尋路，徹底杜絕卡在會議椅上！
+            if (staff.seated || this.collision.isPointBlocked(staff.x, staff.z)) {
+              this._standUpStaff(staff, 0);
+            } else {
+              staff.seated = false;
+              staff.activeSeatId = null;
+            }
             staff.stepQueue = [
               { type: 'walk', target: homeSeat.exitPos, lookAt: { x: homeSeat.x, z: homeSeat.z } },
             ];
@@ -772,8 +843,15 @@ export class NPCManager {
       }
 
       const activeSeatObj = staff.activeSeatId ? SEAT_MAP[staff.activeSeatId] : homeSeat;
+      if (staff.talkTimer > 0) {
+        staff.talkTimer = Math.max(0, staff.talkTimer - dt);
+        staff.rotY = staff.talkRotY ?? staff.rotY;
+        if (staff.talkTimer === 0 && activeSeatObj && staff.seated) {
+          staff.rotY = activeSeatObj.rotY;
+        }
+      }
       staff.typingPulse += dt;
-      const isMeetingTyping = Boolean(staff.seated && staff.activityTyping && Math.sin(staff.typingPulse * 0.85) > -0.2);
+      const isMeetingTyping = Boolean(staff.seated && !(staff.talkTimer > 0) && staff.activityTyping && Math.sin(staff.typingPulse * 0.85) > -0.2);
 
       staff.avatar.root.position.set(staff.x, 0, staff.z);
       staff.avatar.root.rotation.y = staff.rotY;
@@ -792,15 +870,7 @@ export class NPCManager {
    */
   _sendDisplacedStaffToLounge(staff, humanOccupiedSeats) {
     if (staff.seated) {
-      const prevSeat = SEAT_MAP[staff.activeSeatId || staff.seatId];
-      staff.seated = false;
-      staff.activeSeatId = null;
-      staff.activityTyping = false;
-      if (prevSeat) {
-        const safe = this._findNonOverlappingStandSpot(prevSeat.exitPos.x + 0.78, prevSeat.exitPos.z, staff.uid);
-        staff.x = safe.x;
-        staff.z = safe.z;
-      }
+      this._standUpStaff(staff, 0.78);
     }
     staff.reservedSeatId = null;
     staff.mode = 'walk_break';
@@ -831,6 +901,15 @@ export class NPCManager {
             },
           },
           { type: 'wait', seconds: 8.0 },
+          {
+            type: 'action',
+            run: () => {
+              // 結束暫坐後先安全起身站到 exitPos，絕不直接從椅子碰撞區內起走！
+              if (!humanOccupiedSeats.has(staff.seatId)) {
+                this._standUpStaff(staff, 0);
+              }
+            },
+          },
         ];
         return;
       }
@@ -1077,8 +1156,20 @@ export class NPCManager {
 
   _stepAgentWalk(dt, agent, step, speed) {
     if (!step.path) {
+      if (this.collision.isPointBlocked(agent.x, agent.z)) {
+        const safeOrigin = this.collision.findNearestWalkable(agent.x, agent.z);
+        agent.x = safeOrigin.x;
+        agent.z = safeOrigin.z;
+      }
       step.path = this.collision.findPath(agent.x, agent.z, step.target.x, step.target.z);
+      step.stuckTime = 0;
       if (step.path.length === 0) {
+        const snap = this.collision.findNearestWalkable(step.target.x, step.target.z);
+        agent.x = snap.x;
+        agent.z = snap.z;
+        if (step.lookAt) {
+          agent.rotY = Math.atan2(step.lookAt.x - agent.x, step.lookAt.z - agent.z);
+        }
         agent.stepQueue.shift();
         return;
       }
@@ -1096,6 +1187,7 @@ export class NPCManager {
         agent.z = pt.z;
         remaining -= dist;
         step.path.shift();
+        step.stuckTime = 0;
         agent.moving = true;
         if (step.path.length === 0) {
           if (step.lookAt) {
@@ -1108,11 +1200,33 @@ export class NPCManager {
         const vx = (dx / dist) * remaining;
         const vz = (dz / dist) * remaining;
         const resolved = this.collision.resolveMove(agent.x, agent.z, vx, vz);
+        const movedDist = Math.hypot(resolved.x - agent.x, resolved.z - agent.z);
         agent.x = resolved.x;
         agent.z = resolved.z;
         const targetRot = Math.atan2(dx, dz);
         agent.rotY = lerpAngle(agent.rotY, targetRot, Math.min(1, dt * 14));
         agent.moving = true;
+
+        // 自動防卡死保護：若因桌角或多人交會推擠導致步進受阻，0.38s 重算路徑、0.95s 安全脫困到位！
+        if (movedDist < remaining * 0.28) {
+          step.stuckTime = (step.stuckTime || 0) + dt;
+          if (step.stuckTime > 0.95) {
+            const safeDest = this.collision.findNearestWalkable(step.target.x, step.target.z);
+            agent.x = safeDest.x;
+            agent.z = safeDest.z;
+            if (step.lookAt) {
+              agent.rotY = Math.atan2(step.lookAt.x - agent.x, step.lookAt.z - agent.z);
+            }
+            agent.stepQueue.shift();
+          } else if (step.stuckTime > 0.38) {
+            const safeCur = this.collision.findNearestWalkable(agent.x, agent.z);
+            agent.x = safeCur.x;
+            agent.z = safeCur.z;
+            step.path = this.collision.findPath(agent.x, agent.z, step.target.x, step.target.z);
+          }
+        } else {
+          step.stuckTime = 0;
+        }
         break;
       }
     }

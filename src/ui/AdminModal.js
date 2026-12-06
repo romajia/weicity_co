@@ -38,6 +38,7 @@ export class AdminModal {
     this.statMonthly = document.getElementById('stat-monthly');
     this.statYearly = document.getElementById('stat-yearly');
     this.statTotal = document.getElementById('stat-total');
+    this.todayVisitorsEl = document.getElementById('admin-today-visitors');
     this.statBarsEl = document.getElementById('stat-7day-bars');
 
     // 團隊編制管理（NPC 轉真人帳號與職稱）
@@ -64,6 +65,8 @@ export class AdminModal {
     this.accountsListEl = document.getElementById('admin-accounts-list');
     this.newAdminUserInput = document.getElementById('new-admin-username');
     this.newAdminPassInput = document.getElementById('new-admin-password');
+    this.newAdminRoleType = document.getElementById('new-admin-role-type');
+    this.newAdminJobTitle = document.getElementById('new-admin-jobtitle');
     this.addAdminBtn = document.getElementById('btn-add-admin');
 
     this.editingAnnId = null;
@@ -168,14 +171,22 @@ export class AdminModal {
     });
 
     this.addAdminBtn.addEventListener('click', async () => {
-      const res = await this.auth.addAdmin(this.newAdminUserInput.value, this.newAdminPassInput.value);
+      const roleType = this.newAdminRoleType?.value || 'staff';
+      const jobTitle = this.newAdminJobTitle?.value || '';
+      const res = await this.auth.upsertAccount(
+        this.newAdminUserInput.value,
+        this.newAdminPassInput.value,
+        roleType,
+        jobTitle
+      );
       if (!res.ok) {
         this.onToast?.(res.error, 'warn');
         return;
       }
       this.newAdminUserInput.value = '';
       this.newAdminPassInput.value = '';
-      this.onToast?.('🛡️ 已新增管理員帳號');
+      if (this.newAdminJobTitle) this.newAdminJobTitle.value = '';
+      this.onToast?.('🛡️ 已儲存帳號與密碼設定！');
       await this._renderAccounts();
     });
   }
@@ -187,6 +198,24 @@ export class AdminModal {
     if (this.statMonthly) this.statMonthly.textContent = String(analytics.monthly);
     if (this.statYearly) this.statYearly.textContent = String(analytics.yearly);
     if (this.statTotal) this.statTotal.textContent = String(analytics.total);
+
+    if (this.todayVisitorsEl) {
+      this.todayVisitorsEl.innerHTML = '';
+      const visitors = this.sync.getTodayVisitors();
+      if (visitors.length === 0) {
+        const empty = document.createElement('span');
+        empty.className = 'text-xs text-wood-500';
+        empty.textContent = '今日尚無外部參觀訪客紀錄';
+        this.todayVisitorsEl.appendChild(empty);
+      } else {
+        visitors.forEach((v) => {
+          const chip = document.createElement('span');
+          chip.className = 'px-2.5 py-1 rounded-full bg-[#EEF6F0] border border-sage-400 text-xs font-bold text-wood-800';
+          chip.textContent = `👋 ${v.nickname} (${v.time || '今日'})`;
+          this.todayVisitorsEl.appendChild(chip);
+        });
+      }
+    }
 
     if (!this.statBarsEl) return;
     this.statBarsEl.innerHTML = '';
@@ -455,24 +484,29 @@ export class AdminModal {
       name.textContent = acc.username;
 
       const badge = document.createElement('span');
-      badge.className = acc.role === 'superadmin'
-        ? 'px-2 py-0.5 rounded-full bg-wood-500 text-white text-[10px] font-bold'
-        : 'px-2 py-0.5 rounded-full bg-cream-200 text-wood-700 text-[10px] font-semibold';
-      badge.textContent = acc.role === 'superadmin' ? '最高權限' : '管理員';
+      const roleMap = {
+        superadmin: { text: '最高管理員', cls: 'bg-wood-600 text-white' },
+        boss: { text: `👑 ${acc.jobTitle || 'BOSS'}`, cls: 'bg-amber-500 text-white' },
+        admin: { text: '管理員', cls: 'bg-wood-400 text-white' },
+        staff: { text: `🧑‍💼 ${acc.jobTitle || '員工'}`, cls: 'bg-sage-500 text-white' },
+      };
+      const rm = roleMap[acc.role] || roleMap.staff;
+      badge.className = `px-2 py-0.5 rounded-full text-[10px] font-bold ${rm.cls}`;
+      badge.textContent = rm.text;
       info.append(name, badge);
 
       row.appendChild(info);
 
-      if (acc.role !== 'superadmin' && acc.username !== session?.username) {
+      if (!['admin', 'maja', 'ezlife'].includes(acc.username) && acc.username !== session?.username) {
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold transition';
         delBtn.textContent = '移除';
         delBtn.addEventListener('click', async () => {
-          const res = await this.auth.removeAdmin(acc.username);
+          const res = await this.auth.deleteAdmin(acc.username);
           if (!res.ok) this.onToast?.(res.error, 'warn');
           else {
-            this.onToast?.(`已移除管理員 ${acc.username}`);
+            this.onToast?.(`已移除帳號 ${acc.username}`);
             await this._renderAccounts();
           }
         });

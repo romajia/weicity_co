@@ -105,6 +105,18 @@ body.night-theme .status-pill.active-status {
   color: #FFFDF9;
 }
 
+/* 彈窗實心不透明奶油卡片與深暖色遮罩（防止任何瀏覽器或 Tailwind 版本出現背景透明難以閱讀！） */
+.modal-backdrop {
+  background-color: rgba(45, 35, 28, 0.58) !important;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.modal-card-solid {
+  background-color: #FFFDF9 !important;
+  color: #3D332B;
+}
+
 /* 聊天分頁標籤與開始畫面身分選擇卡 */
 .chat-tab,
 .admin-tab {

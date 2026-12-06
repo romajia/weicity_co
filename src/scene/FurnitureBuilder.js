@@ -2187,7 +2187,7 @@ export class FurnitureBuilder {
     });
   }
 
-  _drawBulletin({ announcements = [], onlineCount, checkinCount, dailyVisits = 1 }) {
+  _drawBulletin({ announcements = [], onlineCount, checkinCount, visitorCount = 0, dailyVisits = 1 }) {
     if (!this.bulletinCanvas) return;
     const ctx = this.bulletinCanvas.getContext('2d');
     const W = 1024;
@@ -2205,7 +2205,7 @@ export class FurnitureBuilder {
 
     ctx.fillStyle = '#8C7460';
     ctx.font = 'bold 20px "Noto Sans TC", sans-serif';
-    ctx.fillText(`今日累計上線 ${dailyVisits} 人次・點擊檢視公告與上班打卡`, 38, 92);
+    ctx.fillText(`今日參觀訪客 ${visitorCount} 位・員工打卡 ${checkinCount ?? 0} 人・點擊檢視詳情`, 38, 92);
 
     ctx.fillStyle = '#FFFDF9';
     this._roundRect(ctx, 36, 134, 610, 340, 24);
@@ -2246,19 +2246,19 @@ export class FurnitureBuilder {
     ctx.fill();
     ctx.fillStyle = '#537660';
     ctx.font = 'bold 24px "Noto Sans TC", sans-serif';
-    ctx.fillText('🟢 在線 / 今日上線', 706, 182);
+    ctx.fillText('👋 今日參觀訪客', 706, 182);
     ctx.fillStyle = '#2F523D';
     ctx.font = 'bold 54px "Noto Sans TC", sans-serif';
-    ctx.fillText(`${onlineCount ?? 1} / ${dailyVisits}`, 706, 256);
+    ctx.fillText(`${visitorCount} 位`, 706, 256);
 
     ctx.fillStyle = '#F7EBDC';
     this._roundRect(ctx, 678, 316, 310, 158, 24);
     ctx.fill();
     ctx.fillStyle = '#8F6B4A';
     ctx.font = 'bold 24px "Noto Sans TC", sans-serif';
-    ctx.fillText('🔔 今日累積打卡', 706, 364);
+    ctx.fillText('🔔 今日員工打卡', 706, 364);
     ctx.fillStyle = '#5C4636';
-    ctx.font = 'bold 58px "Noto Sans TC", sans-serif';
+    ctx.font = 'bold 54px "Noto Sans TC", sans-serif';
     ctx.fillText(`${checkinCount ?? 0} 人`, 706, 440);
 
     this.bulletinTex.needsUpdate = true;

@@ -3,7 +3,9 @@
  * 所有個人設定存於 localStorage；單一分頁的連線 ID 存於 sessionStorage 以支援同瀏覽器雙分頁多人測試
  */
 
-import { AVATAR_PRESETS } from '../config/avatars.js';
+import { PLAYER_AVATARS, AVATAR_PRESETS } from '../config/avatars.js';
+
+const ALL_AVATARS = [...PLAYER_AVATARS, ...AVATAR_PRESETS];
 
 const PROFILE_KEY = 'weicity_office_profile_v1';
 const PREFS_KEY = 'weicity_office_prefs_v1';
@@ -44,14 +46,18 @@ export function loadProfile() {
     if (!parsed || typeof parsed.nickname !== 'string' || !parsed.nickname.trim()) {
       return null;
     }
-    const validAvatar = AVATAR_PRESETS.some((a) => a.id === parsed.avatarId)
+    const validAvatar = ALL_AVATARS.some((a) => a.id === parsed.avatarId)
       ? parsed.avatarId
-      : AVATAR_PRESETS[0].id;
+      : PLAYER_AVATARS[0].id;
+    const isGuest = parsed.isGuest !== undefined
+      ? Boolean(parsed.isGuest)
+      : (parsed.role === '參觀訪客' || parsed.role === '真人訪客' || parsed.role === '來訪貴賓');
     return {
       nickname: parsed.nickname.trim().slice(0, 16),
-      role: (parsed.role || '創意夥伴').trim().slice(0, 20),
+      role: (parsed.role || '參觀訪客').trim().slice(0, 20),
       avatarId: validAvatar,
       status: parsed.status || 'available',
+      isGuest,
     };
   } catch {
     return null;
@@ -59,11 +65,15 @@ export function loadProfile() {
 }
 
 export function saveProfile(profile) {
+  const validAvatar = ALL_AVATARS.some((a) => a.id === profile.avatarId)
+    ? profile.avatarId
+    : PLAYER_AVATARS[0].id;
   const clean = {
-    nickname: (profile.nickname || '夥伴').trim().slice(0, 16),
-    role: (profile.role || '創意夥伴').trim().slice(0, 20),
-    avatarId: profile.avatarId || AVATAR_PRESETS[0].id,
+    nickname: (profile.nickname || '貴賓客戶').trim().slice(0, 16),
+    role: (profile.role || '參觀訪客').trim().slice(0, 20),
+    avatarId: validAvatar,
     status: profile.status || 'available',
+    isGuest: Boolean(profile.isGuest),
   };
   try {
     localStorage.setItem(PROFILE_KEY, JSON.stringify(clean));

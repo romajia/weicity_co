@@ -177,6 +177,10 @@ class VirtualOfficeApp {
         this.remoteAvatars.forEach((r) => {
           if (r.visible && r.controller.hitProxy) out.push(r.controller.hitProxy);
         });
+        if (this.hasEnteredOffice && this.localAvatar?.hitProxy) {
+          this.localAvatar.hitProxy.userData.interactLabel = '點擊轉向正面打招呼 👋';
+          out.push(this.localAvatar.hitProxy);
+        }
         return out;
       },
       callbacks: {
@@ -273,6 +277,7 @@ class VirtualOfficeApp {
     });
 
     this.setupModal = new SetupModal({
+      authService: this.auth,
       onVisibilityChange: (open) => this.ui.setOverlayState(open),
       onSave: (data) => {
         const isFirstEnter = !this.hasEnteredOffice;
@@ -284,6 +289,11 @@ class VirtualOfficeApp {
         this._pushMyPresence(true);
         if (isFirstEnter) {
           this.sync.recordOnlineVisit(this.profile.nickname).catch(() => {});
+        }
+        if (this.profile.isGuest) {
+          this.sync.recordVisitorArrival(this.profile)
+            .then(() => this._refreshSharedViews())
+            .catch(() => {});
         }
         this.sound.playEmote();
         const bossTag = isBossAccount(this.profile.nickname) ? '👑 BOSS ' : '';
@@ -615,18 +625,27 @@ class VirtualOfficeApp {
       return;
     }
 
-    // 3. 點擊工位專業員工 NPC（無論在工位、會議室或沙發區休息皆可自然上前交談，且絕不重疊！）
+    // 3. 點擊工位專業員工 NPC（禮貌起身與玩家正面相對，並將鏡頭平滑轉至角色正面！）
     if (data.interactType === 'staffNpc' && data.staffSeatId) {
       const standPos = this.npcManager.getStaffNpcStandPos(data.staffSeatId, this.localState);
       this._walkToAndRun(standPos, () => {
-        const staffLive = this.npcManager.staffNpcs.get(data.staffSeatId);
-        const seat = SEAT_MAP[data.staffSeatId];
-        if (staffLive) this._facePoint({ x: staffLive.x, z: staffLive.z });
-        else if (seat) this._facePoint({ x: seat.x, z: seat.z });
-        this.localAvatar.triggerEmote('wave');
-        const info = this.npcManager.interactWithStaffNpc(data.staffSeatId, this.profile?.nickname || 'BOSS', this.localState);
+        const isGuest = Boolean(this.profile?.isGuest);
+        const info = this.npcManager.interactWithStaffNpc(
+          data.staffSeatId,
+          this.profile?.nickname || '貴賓',
+          this.localState,
+          isGuest
+        );
         if (info) {
-          this.showLocalBubble(`👋 ${info.npcName}，最近${info.jobTitle}的進度如何？`, false);
+          this._facePoint({ x: info.x, z: info.z });
+          this.cameraCtrl.focusCharacterFront(info.x, info.z, info.rotY);
+          this.localAvatar.triggerEmote('wave');
+          this.showLocalBubble(
+            isGuest
+              ? `👋 ${info.npcName} 您好，來參觀一下${info.jobTitle}的作品！`
+              : `👋 ${info.npcName}，最近${info.jobTitle}的進度如何？`,
+            false
+          );
         }
       });
       return;
@@ -642,28 +661,64 @@ class VirtualOfficeApp {
       return;
     }
 
-    // 5. 入口服務台與行政 NPC「小琳」
+    // 5. 入口服務台與行政 NPC「小琳」（上前並正面面對小琳）
     if (data.interactType === 'receptionDesk') {
       this._walkToAndRun(INTERACTABLES.receptionDesk.standPos, () => {
-        this._facePoint(INTERACTABLES.receptionDesk.lookAt);
+        const npcPos = INTERACTABLES.receptionDesk.npcPos;
+        this._facePoint(npcPos);
+        this.npcManager.interactWithReceptionist(this.localState);
+        this.cameraCtrl.focusCharacterFront(npcPos.x, npcPos.z, 0);
+        this.localAvatar.triggerEmote('wave');
         this.sound.playEmote();
         this.ui.openReceptionModal();
       });
       return;
     }
 
-    // 6. 工讀生 NPC「阿凱」
+    // 6. 工讀生 NPC「阿凱」（自動走近至阿凱前方，鏡頭與雙方正面相對！）
     if (data.interactType === 'internNpc') {
-      this.sound.playEmote();
-      this.ui.openInternModal(this.npcManager.getInternStatusSummary());
+      const st = this.npcManager.internState;
+      const rawSpot = this.collision.findNearestWalkable(st.x - 0.28, st.z + 0.88);
+      this._walkToAndRun(rawSpot, () => {
+        this._facePoint({ x: st.x, z: st.z });
+        this.npcManager.interactWithIntern(this.localState);
+        this.cameraCtrl.focusCharacterFront(st.x, st.z, st.rotY);
+        this.localAvatar.triggerEmote('wave');
+        this.sound.playEmote();
+        this.ui.openInternModal(this.npcManager.getInternStatusSummary());
+      });
       return;
     }
 
-    // 7. 其他在線真人同事
+    // 7. 點擊自己或其他在線真人角色（點自己轉向正面並拉近正視；點他人走近並正面面對對方！）
     if (data.interactType === 'player') {
-      if (data.playerUid === this.sessionId) return;
+      if (data.playerUid === this.sessionId) {
+        if (!this.localState.seatId) {
+          this._facePoint({ x: this.localState.x, z: this.localState.z + 1.0 });
+        }
+        this.cameraCtrl.focusCharacterFront(this.localState.x, this.localState.z, this.localState.rotY);
+        this.localAvatar.triggerEmote('wave');
+        this.sound.playEmote();
+        return;
+      }
       const target = this.latestPresenceList.find((p) => p.uid === data.playerUid);
-      if (target) this.sendNudgeTo(target);
+      if (target) {
+        const tx = target.x || 0;
+        const tz = target.z || 0;
+        const dist = Math.hypot(tx - this.localState.x, tz - this.localState.z);
+        if (dist > 1.25) {
+          const meetSpot = this.collision.findNearestWalkable(tx - 0.32, tz + 0.86);
+          this._walkToAndRun(meetSpot, () => {
+            this._facePoint({ x: tx, z: tz });
+            this.cameraCtrl.focusCharacterFront(tx, tz, target.rotY ?? 0);
+            this.sendNudgeTo(target);
+          });
+        } else {
+          this._facePoint({ x: tx, z: tz });
+          this.cameraCtrl.focusCharacterFront(tx, tz, target.rotY ?? 0);
+          this.sendNudgeTo(target);
+        }
+      }
       return;
     }
 
@@ -683,7 +738,7 @@ class VirtualOfficeApp {
         return;
       }
       this.pendingSeatId = seat.id;
-      this.npcManager.askStaffToYieldSeat(seat.id);
+      this.npcManager.askStaffToYieldSeat(seat.id, Boolean(this.profile?.isGuest));
       this._walkToAndRun(seat.exitPos, () => this._sitOnSeat(seat), seat.id);
       return;
     }
@@ -799,7 +854,7 @@ class VirtualOfficeApp {
       this.ui.showToast(`${seat.label} 剛剛已被 ${occupant.nickname} 坐下囉`, 'warn');
       return;
     }
-    this.npcManager.askStaffToYieldSeat(seat.id);
+    this.npcManager.askStaffToYieldSeat(seat.id, Boolean(this.profile?.isGuest));
     this.pendingSeatId = null;
     this.localState.seatId = seat.id;
     this.localState.x = seat.x;
@@ -896,6 +951,10 @@ class VirtualOfficeApp {
 
   async performCheckIn() {
     if (!this.profile) return;
+    if (this.profile.isGuest) {
+      this.ui.showToast('👋 貴賓客戶免員工打卡，系統已自動登記您的參觀訪客紀錄！');
+      return;
+    }
     const { already } = await this.sync.checkInToday(this.profile);
     this.sound.playCheckIn();
     if (already) {
@@ -1032,6 +1091,7 @@ class VirtualOfficeApp {
     const shared = this.sync.shared || {};
     const announcements = this.sync.getAnnouncements();
     const checkIns = this.sync.getTodayCheckIns();
+    const visitors = this.sync.getTodayVisitors();
     const analytics = this.sync.getVisitAnalytics();
     const roster = this.sync.getStaffRoster();
     const totalOnline = Math.max(1, this.latestPresenceList.length);
@@ -1041,6 +1101,7 @@ class VirtualOfficeApp {
       totalOnline,
       maxRemote,
       checkinCount: checkIns.length,
+      visitorCount: visitors.length,
       dailyVisits: analytics.daily,
     });
 
@@ -1069,20 +1130,31 @@ class VirtualOfficeApp {
       this.whiteboardModal.updateData(shared.whiteboard || [], shared.meetingLink);
     }
 
-    const bullSig = JSON.stringify([announcements, totalOnline, checkIns.length, analytics.daily, this.profile?.nickname || '']);
+    const bullSig = JSON.stringify([
+      announcements,
+      totalOnline,
+      checkIns.length,
+      visitors,
+      analytics.daily,
+      this.profile?.nickname || '',
+      Boolean(this.profile?.isGuest),
+    ]);
     if (bullSig !== this.lastBulletinSig) {
       this.lastBulletinSig = bullSig;
       this.furnitureArtifacts.updateBulletinTexture({
         announcements,
         onlineCount: totalOnline,
         checkinCount: checkIns.length,
+        visitorCount: visitors.length,
         dailyVisits: analytics.daily,
       });
       this.bulletinModal.updateData({
         announcements,
         checkIns,
+        visitors,
         onlineCount: totalOnline,
         myNickname: this.profile?.nickname || '',
+        isGuest: Boolean(this.profile?.isGuest),
       });
     }
   }

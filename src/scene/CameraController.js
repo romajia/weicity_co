@@ -80,6 +80,20 @@ export class CameraController {
     }
   }
 
+  /**
+   * 點擊任何人物時，平滑將鏡頭移至該角色的「正前方」黃金視角，讓使用者清楚正面面對角色！
+   */
+  focusCharacterFront(worldX, worldZ, faceRotY = 0) {
+    const dist = 8.4;
+    const height = 5.6;
+    const camX = THREE.MathUtils.clamp(worldX + Math.sin(faceRotY) * dist, -14.5, 14.5);
+    const camZ = THREE.MathUtils.clamp(worldZ + Math.cos(faceRotY) * dist, -10.5, 17.5);
+
+    this.desiredTarget.set(worldX, 0.95, worldZ);
+    this.desiredPos.set(camX, height, camZ);
+    this.isTransitioning = true;
+  }
+
   update(dt, playerPos) {
     const preset = CAMERA_PRESETS[this.currentPresetId] || CAMERA_PRESETS.front;
 

@@ -94,7 +94,24 @@ export class CollisionSystem {
       return { x: nextX, z: nextZ, collided: false };
     }
 
-    // 嘗試沿 X 軸單獨滑行
+    // 若起點本身位於推進桌緣的椅子碰撞邊界內（如會議室椅子剛起身），平滑導引脫離至最近安全可行走點，絕不原地卡死！
+    if (this.isPointBlocked(curX, curZ)) {
+      const escape = this.findNearestWalkable(curX, curZ);
+      const ex = escape.x - curX;
+      const ez = escape.z - curZ;
+      const ed = Math.hypot(ex, ez);
+      const stepLen = Math.max(0.08, Math.hypot(dx, dz));
+      if (ed <= stepLen + 0.04) {
+        return { x: escape.x, z: escape.z, collided: false };
+      }
+      return {
+        x: curX + (ex / ed) * stepLen,
+        z: curZ + (ez / ed) * stepLen,
+        collided: false,
+      };
+    }
+
+    // 嘗試沿 X 軸或 Z 軸單獨滑行
     const canX = !this.isPointBlocked(nextX, curZ);
     const canZ = !this.isPointBlocked(curX, nextZ);
 

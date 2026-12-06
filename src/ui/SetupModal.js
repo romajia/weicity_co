@@ -1,13 +1,21 @@
 /**
  * 開始畫面與真人身分／造型選擇視窗 (SetupModal)
- * - 每次開啟網頁皆從此開始畫面選擇身分：
- *   1. 「👋 我是訪客（免登入）」：真人玩家操控角色參觀、入座沙發與即時聊天（絕非 NPC！）
- *   2. 「🔐 BOSS／員工」：創辦人 BOSS（maja / ezlife）與團隊同仁登入
- * - 造型卡片內建即時繪製的 Q 版「動森療癒豆豆眼」角色頭像預覽
+ * - 實心不透明高對比奶油卡片，電腦與手機閱讀清晰舒適
+ * - 雙分流入場：
+ *   1. 「👋 參觀訪客（客戶免登入）」：免帳號密碼、免員工打卡，自動登記今日參觀訪客名單
+ *   2. 「🔐 BOSS／員工登入」：強制驗證帳號＋密碼（支援預設暫用帳號與後台新增／改密）
  */
 
 import { PLAYER_AVATARS } from '../config/avatars.js';
 import { BOSS_ACCOUNTS } from '../config/officeLayout.js';
+
+const QUICK_ACCOUNTS = [
+  { username: 'maja', badge: '👑', role: '創辦人 BOSS' },
+  { username: 'ezlife', badge: '👑', role: '共同創辦人 BOSS' },
+  { username: 'staff01', badge: '🧑‍💼', role: '專案經理 PM' },
+  { username: 'staff02', badge: '🧑‍💼', role: 'UI/UX 設計師' },
+  { username: 'staff03', badge: '🧑‍💼', role: '全端工程師' },
+];
 
 function drawAvatarPortraitCanvas(preset) {
   const canvas = document.createElement('canvas');
@@ -30,13 +38,11 @@ function drawAvatarPortraitCanvas(preset) {
   const cx = size / 2;
   const cy = 27;
 
-  // 後髮剪影
   ctx.fillStyle = isFemale ? '#5E3B29' : '#36251C';
   ctx.beginPath();
   ctx.ellipse(cx, cy + (isFemale ? 2 : -1), isFemale ? 18.5 : 17, isFemale ? 17.5 : 15.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // 肩膀與白領
   ctx.fillStyle = isFemale ? '#D86475' : '#295686';
   ctx.beginPath();
   ctx.ellipse(cx, 51, 14, 9, 0, Math.PI, Math.PI * 2);
@@ -46,13 +52,11 @@ function drawAvatarPortraitCanvas(preset) {
   ctx.arc(cx, 43, 4.5, 0, Math.PI);
   ctx.fill();
 
-  // 圓潤臉蛋
   ctx.fillStyle = '#FFE8D4';
   ctx.beginPath();
   ctx.ellipse(cx, cy + 1, 15.2, 14.2, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // 粉嫩圓腮紅
   [-8.5, 8.5].forEach((bx) => {
     ctx.fillStyle = 'rgba(255, 132, 142, 0.48)';
     ctx.beginPath();
@@ -60,7 +64,6 @@ function drawAvatarPortraitCanvas(preset) {
     ctx.fill();
   });
 
-  // 方案 B：動森療癒黑豆眼＋左上小白亮點
   [-5.8, 5.8].forEach((ex) => {
     ctx.fillStyle = '#2B1D19';
     ctx.beginPath();
@@ -72,7 +75,6 @@ function drawAvatarPortraitCanvas(preset) {
     ctx.fill();
   });
 
-  // 溫柔微笑小嘴
   ctx.strokeStyle = '#B86258';
   ctx.lineWidth = 1.25;
   ctx.lineCap = 'round';
@@ -80,7 +82,6 @@ function drawAvatarPortraitCanvas(preset) {
   ctx.arc(cx, cy + 5.0, 2.1, 0.16 * Math.PI, 0.84 * Math.PI);
   ctx.stroke();
 
-  // 前額柔順層次瀏海＋天使光圈
   ctx.fillStyle = isFemale ? '#613D2B' : '#33241C';
   ctx.beginPath();
   ctx.moveTo(cx - 15.5, cy + 1);
@@ -109,7 +110,8 @@ function drawAvatarPortraitCanvas(preset) {
 }
 
 export class SetupModal {
-  constructor({ onSave, onVisibilityChange }) {
+  constructor({ authService, onSave, onVisibilityChange }) {
+    this.auth = authService;
     this.modalEl = document.getElementById('setup-modal');
     this.titleEl = document.getElementById('setup-modal-title');
     this.closeBtn = document.getElementById('btn-close-setup');
@@ -122,6 +124,7 @@ export class SetupModal {
     this.humanStaffSection = document.getElementById('human-staff-section');
     this.humanStaffListEl = document.getElementById('human-staff-list');
     this.staffAccountInput = document.getElementById('input-staff-account');
+    this.staffPasswordInput = document.getElementById('input-staff-password');
     this.staffRoleSelect = document.getElementById('select-staff-role');
     this.staffErrorEl = document.getElementById('setup-staff-error');
 
@@ -132,15 +135,10 @@ export class SetupModal {
     this.gridEl = document.getElementById('avatar-preset-grid');
     this.saveBtn = document.getElementById('btn-save-profile');
 
-    // 預設聚焦於「真人訪客入場（免登入）」，讓所有來賓都能從開始畫面直覺選擇！
     this.loginMode = 'guest'; // 'guest' | 'boss'
-    this.selectedIdentity = {
-      nickname: BOSS_ACCOUNTS[0].username,
-      role: BOSS_ACCOUNTS[0].role,
-    };
-    this.useCustomStaffInput = false;
-    this.selectedAvatarId = PLAYER_AVATARS[0].id; // 'male' | 'female'
+    this.selectedAvatarId = PLAYER_AVATARS[0].id;
     this.allowCancel = false;
+    this.isSubmitting = false;
     this.roster = [];
     this.onSave = onSave;
     this.onVisibilityChange = onVisibilityChange;
@@ -159,13 +157,13 @@ export class SetupModal {
     if (!this.saveBtn) return;
     if (this.loginMode === 'guest') {
       this.saveBtn.textContent = this.allowCancel
-        ? '👋 儲存真人訪客設定並返回 ✨'
-        : '👋 以真人訪客身分進入辦公室 ✨';
+        ? '👋 儲存參觀訪客造型並返回 ✨'
+        : '👋 以參觀訪客身分進入辦公室 ✨';
       this.saveBtn.className = 'w-full px-6 py-3 rounded-2xl bg-sage-600 hover:bg-sage-500 text-white text-sm font-extrabold shadow-md transition active:scale-95';
     } else {
       this.saveBtn.textContent = this.allowCancel
-        ? '🔐 儲存 BOSS／員工身分 ✨'
-        : '🔐 以 BOSS／員工身分進入辦公室 ✨';
+        ? '🔐 驗證帳密並切換為 BOSS／員工 ✨'
+        : '🔐 驗證密碼・以 BOSS／員工登入進入 ✨';
       this.saveBtn.className = 'w-full px-6 py-3 rounded-2xl bg-wood-600 hover:bg-wood-700 text-white text-sm font-extrabold shadow-md transition active:scale-95';
     }
   }
@@ -185,55 +183,52 @@ export class SetupModal {
   _renderIdentityCards() {
     if (!this.bossGridEl) return;
     this.bossGridEl.innerHTML = '';
+    const currentTyped = (this.staffAccountInput?.value || '').trim().toLowerCase();
 
-    // 1. 創辦人 BOSS：maja & ezlife
-    BOSS_ACCOUNTS.forEach((boss) => {
+    QUICK_ACCOUNTS.forEach((acc) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.dataset.identityKey = `boss:${boss.username}`;
-      const isSelected = !this.useCustomStaffInput &&
-        this.selectedIdentity.nickname.toLowerCase() === boss.username.toLowerCase();
-      btn.className = `identity-card p-2.5 rounded-2xl border text-left transition flex flex-col gap-0.5 ${
+      const isSelected = currentTyped === acc.username.toLowerCase();
+      btn.className = `p-2 rounded-xl border text-left transition flex flex-col gap-0.5 ${
         isSelected
-          ? 'border-wood-500 bg-amber-100/90 ring-2 ring-wood-400/40'
-          : 'border-cream-300 bg-white hover:bg-amber-50/70'
+          ? 'border-wood-500 bg-amber-100 ring-2 ring-wood-400/40'
+          : 'border-cream-300 bg-white hover:bg-amber-50'
       }`;
       btn.innerHTML = `
-        <div class="text-sm font-extrabold text-wood-800">👑 ${boss.username}</div>
-        <div class="text-[11px] font-semibold text-wood-600">${boss.role}</div>
+        <div class="text-xs font-extrabold text-wood-800">${acc.badge} ${acc.username}</div>
+        <div class="text-[10.5px] font-semibold text-wood-600 truncate">${acc.role}</div>
       `;
       btn.addEventListener('click', () => {
-        this.useCustomStaffInput = false;
-        if (this.staffAccountInput) this.staffAccountInput.value = '';
-        this.selectedIdentity = { nickname: boss.username, role: boss.role };
+        if (this.staffAccountInput) this.staffAccountInput.value = acc.username;
+        if (this.staffRoleSelect) this.staffRoleSelect.value = '自動依帳號職稱';
+        this.staffErrorEl?.classList.add('hidden');
         this._renderIdentityCards();
+        this.staffPasswordInput?.focus();
       });
       this.bossGridEl.appendChild(btn);
     });
 
-    // 2. 後台已綁定真人同仁快捷按鈕
     const humans = this.roster.filter((r) => r.mode === 'human' && r.humanAccount);
     if (this.humanStaffSection && this.humanStaffListEl) {
       if (humans.length > 0) {
         this.humanStaffSection.classList.remove('hidden');
         this.humanStaffListEl.innerHTML = '';
         humans.forEach((h) => {
-          const isSelected = !this.useCustomStaffInput &&
-            this.selectedIdentity.nickname.toLowerCase() === h.humanAccount.toLowerCase();
+          const isSelected = currentTyped === h.humanAccount.toLowerCase();
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = `px-2.5 py-1.5 rounded-xl border text-xs font-bold transition ${
+          btn.className = `px-2.5 py-1 rounded-xl border text-xs font-bold transition ${
             isSelected
-              ? 'bg-sage-500 text-white border-sage-600 shadow-sm'
-              : 'bg-white hover:bg-sage-400/20 border-sage-400/50 text-wood-800'
+              ? 'bg-sage-600 text-white border-sage-600 shadow-sm'
+              : 'bg-white hover:bg-sage-400/20 border-sage-400 text-wood-800'
           }`;
           btn.textContent = `🧑‍💼 ${h.humanAccount}（${h.jobTitle}）`;
           btn.addEventListener('click', () => {
-            this.useCustomStaffInput = false;
             if (this.staffAccountInput) this.staffAccountInput.value = h.humanAccount;
             if (this.staffRoleSelect) this.staffRoleSelect.value = h.jobTitle;
-            this.selectedIdentity = { nickname: h.humanAccount, role: h.jobTitle };
+            this.staffErrorEl?.classList.add('hidden');
             this._renderIdentityCards();
+            this.staffPasswordInput?.focus();
           });
           this.humanStaffListEl.appendChild(btn);
         });
@@ -294,10 +289,12 @@ export class SetupModal {
     });
 
     this.staffAccountInput?.addEventListener('input', () => {
-      const val = this.staffAccountInput.value.trim();
-      this.useCustomStaffInput = val.length > 0;
       this.staffErrorEl?.classList.add('hidden');
       this._renderIdentityCards();
+    });
+
+    this.staffPasswordInput?.addEventListener('input', () => {
+      this.staffErrorEl?.classList.add('hidden');
     });
 
     this.closeBtn.addEventListener('click', () => {
@@ -310,9 +307,9 @@ export class SetupModal {
       }
     });
 
-    const handleConfirmEnter = (e) => {
+    const handleConfirmEnter = async (e) => {
       if (e) e.preventDefault();
-      if (this.modalEl.classList.contains('hidden')) return;
+      if (this.modalEl.classList.contains('hidden') || this.isSubmitting) return;
       this.guestErrorEl?.classList.add('hidden');
       this.staffErrorEl?.classList.add('hidden');
 
@@ -320,61 +317,66 @@ export class SetupModal {
       if (this.loginMode === 'guest') {
         const rawGuest = (this.guestNameInput?.value || '').trim();
         const lower = rawGuest.toLowerCase();
-        if (BOSS_ACCOUNTS.some((b) => b.username === lower)) {
+        // 訪客不可冒充 BOSS 或內部帳號名稱
+        const reservedNames = new Set([
+          ...BOSS_ACCOUNTS.map((b) => b.username.toLowerCase()),
+          'admin', 'staff01', 'staff02', 'staff03',
+        ]);
+        if (reservedNames.has(lower)) {
           if (this.guestErrorEl) {
-            this.guestErrorEl.textContent = '「maja」與「ezlife」為 BOSS 專屬帳號，請點選右上方「🔐 BOSS／員工」登入！';
+            this.guestErrorEl.textContent = `「${rawGuest}」為公司內部帳號，請切換至右上方「🔐 BOSS／員工」並輸入密碼登入！`;
             this.guestErrorEl.classList.remove('hidden');
           }
           return;
         }
-        const guestNick = rawGuest || '來訪貴賓';
+        const guestNick = rawGuest || '貴賓客戶';
         payload = {
           nickname: guestNick,
-          role: '真人訪客',
+          role: '參觀訪客',
           avatarId: this.selectedAvatarId,
           isGuest: true,
         };
       } else {
-        const typedStaff = (this.staffAccountInput?.value || '').trim();
-        if (typedStaff) {
-          const matchedBoss = BOSS_ACCOUNTS.find((b) => b.username === typedStaff.toLowerCase());
-          const matchedRoster = this.roster.find(
-            (r) => r.mode === 'human' && r.humanAccount && r.humanAccount.toLowerCase() === typedStaff.toLowerCase()
-          );
-          if (matchedBoss) {
-            payload = {
-              nickname: matchedBoss.username,
-              role: matchedBoss.role,
-              avatarId: this.selectedAvatarId,
-              isGuest: false,
-            };
-          } else if (matchedRoster) {
-            payload = {
-              nickname: matchedRoster.humanAccount,
-              role: matchedRoster.jobTitle,
-              avatarId: this.selectedAvatarId,
-              isGuest: false,
-            };
-          } else {
-            payload = {
-              nickname: typedStaff.slice(0, 16),
-              role: this.staffRoleSelect?.value || '團隊同仁',
-              avatarId: this.selectedAvatarId,
-              isGuest: false,
-            };
+        const typedAccount = (this.staffAccountInput?.value || '').trim();
+        const typedPassword = this.staffPasswordInput?.value || '';
+        const chosenTitle = this.staffRoleSelect?.value || '自動依帳號職稱';
+
+        if (!typedAccount || !typedPassword) {
+          if (this.staffErrorEl) {
+            this.staffErrorEl.textContent = '請輸入完整的 BOSS／員工帳號與登入密碼！';
+            this.staffErrorEl.classList.remove('hidden');
           }
-        } else {
+          return;
+        }
+
+        this.isSubmitting = true;
+        try {
+          const res = await this.auth.loginMember(typedAccount, typedPassword, chosenTitle);
+          if (!res.ok) {
+            if (this.staffErrorEl) {
+              this.staffErrorEl.textContent = res.error || '帳號或密碼錯誤！';
+              this.staffErrorEl.classList.remove('hidden');
+            }
+            return;
+          }
+          const matchedRoster = this.roster.find(
+            (r) => r.mode === 'human' && r.humanAccount && r.humanAccount.toLowerCase() === res.member.username.toLowerCase()
+          );
           payload = {
-            nickname: this.selectedIdentity.nickname,
-            role: this.selectedIdentity.role,
+            nickname: res.member.username,
+            role: matchedRoster ? matchedRoster.jobTitle : res.member.jobTitle,
             avatarId: this.selectedAvatarId,
             isGuest: false,
           };
+        } finally {
+          this.isSubmitting = false;
         }
       }
 
+      if (this.staffPasswordInput) this.staffPasswordInput.value = '';
       this.guestNameInput?.blur?.();
       this.staffAccountInput?.blur?.();
+      this.staffPasswordInput?.blur?.();
       this.close();
       try {
         this.onSave?.(payload);
@@ -384,7 +386,6 @@ export class SetupModal {
     };
 
     this.formEl.addEventListener('submit', handleConfirmEnter);
-    this.saveBtn?.addEventListener('click', handleConfirmEnter);
   }
 
   open(profile = null, allowCancel = false) {
@@ -392,38 +393,24 @@ export class SetupModal {
     this.closeBtn.classList.toggle('hidden', !allowCancel);
     if (this.titleEl) {
       this.titleEl.textContent = allowCancel
-        ? '切換真人身分與角色造型'
+        ? '切換入場身分與角色外觀'
         : '歡迎蒞臨 WEiCiTY_CO 虛擬辦公室';
     }
 
-    const humans = this.roster.filter((r) => r.mode === 'human' && r.humanAccount);
     const prevNick = (profile?.nickname || '').trim();
-    const prevRole = (profile?.role || '').trim();
-    const matchedBoss = BOSS_ACCOUNTS.find((b) => b.username === prevNick.toLowerCase());
-    const matchedHuman = humans.find((h) => h.humanAccount.toLowerCase() === prevNick.toLowerCase());
+    if (this.staffPasswordInput) this.staffPasswordInput.value = '';
 
-    this.useCustomStaffInput = false;
-    if (this.staffAccountInput) this.staffAccountInput.value = '';
-
-    // 若是從遊戲內右上角「造型」按鈕打開，依目前身分顯示對應分頁；
-    // 若是剛開啟網頁的「開始畫面」，預設聚焦「👋 我是訪客」（並貼心保留上次暱稱供快速選擇）！
-    if (allowCancel && matchedBoss) {
-      this.selectedIdentity = { nickname: matchedBoss.username, role: matchedBoss.role };
-      this._setLoginMode('boss');
-    } else if (allowCancel && matchedHuman) {
-      this.selectedIdentity = { nickname: matchedHuman.humanAccount, role: matchedHuman.jobTitle };
-      this._setLoginMode('boss');
-    } else if (allowCancel && profile && profile.isGuest === false && prevNick) {
-      this.useCustomStaffInput = true;
+    if (allowCancel && profile && profile.isGuest === false && prevNick) {
       if (this.staffAccountInput) this.staffAccountInput.value = prevNick;
-      if (this.staffRoleSelect) this.staffRoleSelect.value = prevRole || '團隊同仁';
       this._setLoginMode('boss');
     } else {
       if (this.guestNameInput) {
-        const wasGuestNick = (!matchedBoss && !matchedHuman && prevNick && prevNick !== '貴賓訪客' && prevNick !== '來訪貴賓')
-          ? prevNick
-          : '';
-        this.guestNameInput.value = wasGuestNick;
+        const genericDefaults = new Set(['貴賓訪客', '來訪貴賓', '貴賓客戶']);
+        const wasGuest = (!profile || profile.isGuest !== false) && prevNick && !genericDefaults.has(prevNick);
+        this.guestNameInput.value = wasGuest ? prevNick : '';
+      }
+      if (this.staffAccountInput && !this.staffAccountInput.value) {
+        this.staffAccountInput.value = 'maja';
       }
       this._setLoginMode('guest');
     }

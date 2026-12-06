@@ -135,7 +135,10 @@ export class StorageSyncService {
   constructor(sessionId) {
     this.sessionId = sessionId;
     this.configDiagnostics = getFirebaseConfigDiagnostics();
-    this.mode = isFirebaseConfigured() ? 'firebase' : 'local';
+    const isIsolatedLocalTest = typeof window !== 'undefined' &&
+      (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') &&
+      new URLSearchParams(window.location.search).has('localtest');
+    this.mode = (!isIsolatedLocalTest && isFirebaseConfigured()) ? 'firebase' : 'local';
     this.lastFirebaseError = this.configDiagnostics.partial ? this.configDiagnostics.reason : '';
     this.listeners = new Map();
     this.presenceMap = new Map();
@@ -498,8 +501,8 @@ export class StorageSyncService {
           : structuredClone(DEFAULT_SHARED_STATE.staffRoster),
         whiteboard: rawWhiteboard || [],
         admins: data.admins && Object.keys(data.admins).length > 0
-          ? data.admins
-          : DEFAULT_ADMIN_SEED,
+          ? { ...DEFAULT_ADMIN_SEED, ...data.admins }
+          : { ...DEFAULT_ADMIN_SEED },
       };
     }
     this.emit('shared', this.shared);
@@ -1100,12 +1103,72 @@ export class StorageSyncService {
 
   async getAdmins() {
     if (this.mode === 'local') this._loadLocalShared();
-    return { ...(this.shared.admins || DEFAULT_ADMIN_SEED) };
+    return { ...DEFAULT_ADMIN_SEED, ...(this.shared.admins || {}) };
   }
 
   async saveAdmins(table) {
-    this.shared.admins = table;
-    await this._commitSharedPatch('admins', table);
+    this.shared.admins = { ...DEFAULT_ADMIN_SEED, ...(table || {}) };
+    await this._commitSharedPatch('admins', this.shared.admins);
+  }
+
+  // ==================== 今日參觀訪客（客戶來訪）獨立紀錄系統 ====================
+
+  async recordVisitorArrival(profile) {
+    if (!profile || !profile.isGuest) return this.getTodayVisitors();
+    const dateKey = getTodayDateKey();
+    const nick = String(profile.nickname || '來訪貴賓').trim().slice(0, 20) || '來訪貴賓';
+    const entryKey = nick.replace(/[.#$/[\]]/g, '_') || this.sessionId;
+    const visitorItem = {
+      nickname: nick,
+      role: '參觀訪客',
+      time: new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }),
+      ts: Date.now(),
+    };
+
+    if (this.mode === 'firebase' && this.db && this.fb && this.fb.runTransaction && this.wsConnected) {
+      try {
+        const dayRef = this.fb.ref(this.db, `shared/visitStats/${dateKey}`);
+        const txRes = await this.fb.runTransaction(dayRef, (cur) => {
+          const next = (cur && typeof cur === 'object') ? { ...cur } : { count: 0, users: {}, visitors: {} };
+          next.visitors = (next.visitors && typeof next.visitors === 'object') ? { ...next.visitors } : {};
+          next.visitors[entryKey] = visitorItem;
+          return next;
+        });
+        if (!this.shared.visitStats || typeof this.shared.visitStats !== 'object') {
+          this.shared.visitStats = {};
+        }
+        if (txRes?.snapshot?.val()) {
+          this.shared.visitStats[dateKey] = txRes.snapshot.val();
+        }
+        this.emit('shared', this.shared);
+        return this.getTodayVisitors();
+      } catch (err) {
+        console.warn('[StorageSync] 訪客紀錄交易寫入降級為 REST：', err);
+      }
+    }
+
+    if (this.mode === 'local') this._loadLocalShared();
+    if (!this.shared.visitStats || typeof this.shared.visitStats !== 'object') {
+      this.shared.visitStats = {};
+    }
+    const dayEntry = (this.shared.visitStats[dateKey] && typeof this.shared.visitStats[dateKey] === 'object')
+      ? { ...this.shared.visitStats[dateKey] }
+      : { count: 0, users: {}, visitors: {} };
+    dayEntry.visitors = (dayEntry.visitors && typeof dayEntry.visitors === 'object')
+      ? { ...dayEntry.visitors }
+      : {};
+    dayEntry.visitors[entryKey] = visitorItem;
+    this.shared.visitStats[dateKey] = dayEntry;
+    await this._commitSharedPatch(`visitStats/${dateKey}`, dayEntry);
+    return this.getTodayVisitors();
+  }
+
+  getTodayVisitors() {
+    const dateKey = getTodayDateKey();
+    const map = this.shared.visitStats?.[dateKey]?.visitors || {};
+    return Object.values(map)
+      .filter((v) => v && v.nickname)
+      .sort((a, b) => (b.ts || 0) - (a.ts || 0));
   }
 
   // ==================== 每日／每週／每月／每年與總計上線人數統計 ====================
