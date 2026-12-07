@@ -1,6 +1,7 @@
 import { detectEarlyReset, looksLikeChatGptUsage, parseQuotaText } from './quota.mjs'
 
 const byId = (id) => document.getElementById(id)
+const localServer = location.origin === 'http://127.0.0.1:4786'
 const periods = { short: '5 小時額度', week: '每週額度' }
 const groupNames = { main: '', gemini: 'Gemini 模型', partner: 'Claude 與 GPT 模型' }
 const dateFormat = new Intl.DateTimeFormat('zh-TW', {
@@ -197,7 +198,13 @@ function render() {
   const codexStatus = live.error
     ? `Codex 自動同步 · ${live.error}。可先從用量頁匯入，或在 Windows 終端機執行 codex login 後重試。`
     : `Codex 已連線 · 每 ${live.pollMs / 1000} 秒查詢，最近讀取 ${formatDate(live.observedAt)}。`
-  alerts.push(element('p', live.error ? 'notice warning' : 'notice', codexStatus))
+  if (localServer) {
+    alerts.push(element('p', live.error ? 'notice warning' : 'notice', codexStatus))
+  } else {
+    const notice = element('p', 'notice', '已匯入的額度與倒數儲存在此瀏覽器。自動同步、截圖辨識與官方規則監看請使用 ')
+    notice.append(link('Windows 本機版', 'http://127.0.0.1:4786/'), document.createTextNode('。'))
+    alerts.push(notice)
+  }
   const events = [...state.events, ...live.events.map((event) => ({
     ...event, label: 'Codex 與 ChatGPT 工作 · ' + periods[event.period]
   }))].sort((a, b) => b.observedAt - a.observedAt)
@@ -214,14 +221,14 @@ function render() {
   const rules = live.rules
   byId('rules-status').textContent = rules?.checkedAt
     ? `上次查核 ${formatDate(rules.checkedAt)} · 每 6 小時查閱官方來源`
-    : '等待首次官方來源查核。'
+    : localServer ? '等待首次官方來源查核。' : '官方規則更新可在 Windows 本機版和 Codex 聊天查看。'
   byId('rules-events').replaceChildren(...(rules?.changes.length
     ? rules.changes.slice(0, 20).map((event) => {
       const item = element('li', '', `${formatDate(event.observedAt)} · ${event.label} `)
       item.append(link('官方來源', event.url))
       return item
     })
-    : [element('li', '', '目前沒有已確認的官方規則變更')]))
+    : localServer ? [element('li', '', '目前沒有已確認的官方規則變更')] : []))
   changeTick()
 }
 
@@ -284,7 +291,7 @@ function openImport(card) {
   importing = false
   byId('import-form').reset()
   byId('import-title').textContent = card.name + ' · 更新讀值'
-  byId('import-status').textContent = card.mode === 'tasks' ? '' : '截圖辨識後請核對讀值與台北時間，再儲存。'
+  byId('import-status').textContent = card.mode === 'tasks' ? '' : '請核對讀值與台北時間後儲存。'
   byId('image-fields').hidden = card.mode === 'tasks'
   byId('captured').value = inputDate(Date.now())
   const inputs = byId('reading-inputs')
@@ -334,7 +341,7 @@ async function parseImport() {
       if (card !== importCard || !byId('import-dialog').open) return
       byId('source-text').value = text
     }
-    if (!text) throw new Error('請先選擇截圖或貼上用量文字。')
+    if (!text) throw new Error(localServer ? '請先選擇截圖或貼上用量文字。' : '請先貼上用量文字。')
     const groups = parseQuotaText(text, card.mode, parseDate(byId('captured').value))
     let found = 0
     for (const { group, period, amount, reset } of readingFields) {
@@ -441,7 +448,7 @@ byId('capture').addEventListener('change', () => {
 })
 byId('import-dialog').addEventListener('paste', (event) => {
   const image = [...(event.clipboardData?.files ?? [])].find((file) => file.type.startsWith('image/'))
-  if (!image || importCard.mode === 'tasks') return
+  if (!localServer || !image || importCard.mode === 'tasks') return
   event.preventDefault()
   capture = image
   byId('source-text').value = ''
@@ -456,17 +463,23 @@ byId('notifications').addEventListener('click', async () => {
 })
 if ('Notification' in window && Notification.permission === 'granted') byId('notifications').textContent = '桌面通知已啟用'
 
-render()
-fetch('/api/snapshots').then((response) => response.json()).then((snapshot) => {
-  imported = snapshot
-  render()
-}).catch(() => {})
-void syncCodex()
-const updates = new EventSource('/api/updates')
-updates.onmessage = (event) => receiveStatus(JSON.parse(event.data))
-updates.onerror = () => {
-  live.error = '即時連線中斷，正在重新連線'
-  render()
+if (localServer) {
+  fetch('/api/snapshots').then((response) => response.json()).then((snapshot) => {
+    imported = snapshot
+    render()
+  }).catch(() => {})
+  void syncCodex()
+  const updates = new EventSource('/api/updates')
+  updates.onmessage = (event) => receiveStatus(JSON.parse(event.data))
+  updates.onerror = () => {
+    live.error = '即時連線中斷，正在重新連線'
+    render()
+  }
+  window.addEventListener('focus', () => void syncCodex())
+} else {
+  byId('sync').hidden = true
+  byId('file-fields').hidden = true
+  byId('reset-description').textContent = '匯入新讀值時會比較是否可能提前重置。實際重置原因以官方說明為準。'
 }
-window.addEventListener('focus', () => void syncCodex())
+render()
 setInterval(changeTick, 1000)

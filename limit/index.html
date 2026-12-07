@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="查看 AI 訂閱的剩餘額度與重置時間">
   <title>AI 額度總覽</title>
-  <link rel="stylesheet" href="/styles.css">
-  <script type="module" src="/app.mjs"></script>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.mjs"></script>
 </head>
 <body>
   <header class="top">
@@ -48,7 +48,7 @@
     </div>
     <section class="history" aria-labelledby="history-title">
       <h2 id="history-title">提前重置紀錄</h2>
-      <p>Codex 更新後立即推送新紀錄。Google 會在匯入新讀值時比對。實際重置原因以官方說明為準。</p>
+      <p id="reset-description">Codex 更新後立即推送新紀錄。Google 會在匯入新讀值時比對。實際重置原因以官方說明為準。</p>
       <ol id="events"></ol>
     </section>
     <section class="history" aria-labelledby="rules-title">
@@ -63,9 +63,11 @@
       <label for="captured">截圖或讀取時間</label>
       <input id="captured" type="datetime-local" required>
       <div class="import-fields" id="image-fields">
-        <label for="capture">選擇用量截圖，也可在此貼上剪貼簿圖片</label>
-        <input id="capture" type="file" accept="image/png,image/jpeg,image/bmp,image/webp">
-        <label for="source-text">或貼上用量畫面的文字</label>
+        <div id="file-fields">
+          <label for="capture">選擇用量截圖，也可在此貼上剪貼簿圖片</label>
+          <input id="capture" type="file" accept="image/png,image/jpeg,image/bmp,image/webp">
+        </div>
+        <label for="source-text">貼上用量畫面的文字</label>
         <textarea id="source-text" rows="3" placeholder="例：5 小時用量上限&#10;4 小時 45 分鐘後重設　剩餘 98%"></textarea>
         <button id="parse" class="secondary" type="button">辨識並填入</button>
       </div>
