@@ -625,9 +625,9 @@ class VirtualOfficeApp {
       return;
     }
 
-    // 3. 點擊工位專業員工 NPC（禮貌起身與玩家正面相對，並將鏡頭平滑轉至角色正面！）
+    // 3. 點擊工位專業員工 NPC（點擊瞬間 NPC 立即原地停步，玩家上前正面相對並平滑聚焦鏡頭！）
     if (data.interactType === 'staffNpc' && data.staffSeatId) {
-      const standPos = this.npcManager.getStaffNpcStandPos(data.staffSeatId, this.localState);
+      const standPos = this.npcManager.freezeNpcOnClick('staffNpc', data.staffSeatId, this.localState);
       this._walkToAndRun(standPos, () => {
         const isGuest = Boolean(this.profile?.isGuest);
         const info = this.npcManager.interactWithStaffNpc(
@@ -675,11 +675,11 @@ class VirtualOfficeApp {
       return;
     }
 
-    // 6. 工讀生 NPC「阿凱」（自動走近至阿凱前方，鏡頭與雙方正面相對！）
+    // 6. 工讀生 NPC「阿凱」（點擊瞬間阿凱立即停下走動／澆花動作，絕不倒退走！）
     if (data.interactType === 'internNpc') {
       const st = this.npcManager.internState;
-      const rawSpot = this.collision.findNearestWalkable(st.x - 0.28, st.z + 0.88);
-      this._walkToAndRun(rawSpot, () => {
+      const standPos = this.npcManager.freezeNpcOnClick('internNpc', null, this.localState);
+      this._walkToAndRun(standPos, () => {
         this._facePoint({ x: st.x, z: st.z });
         this.npcManager.interactWithIntern(this.localState);
         this.cameraCtrl.focusCharacterFront(st.x, st.z, st.rotY);
@@ -1379,6 +1379,7 @@ class VirtualOfficeApp {
       moving: moved,
       seated: Boolean(currentSeat),
       seatY: currentSeat?.seatY ?? 0.46,
+      atTable: currentSeat ? currentSeat.type !== 'sofa' : true,
       hasCoffee: this.localState.hasCoffee,
       hasSnack: this.localState.hasSnack,
     });
@@ -1412,6 +1413,7 @@ class VirtualOfficeApp {
         moving: Boolean(d.moving) || dist > 0.08,
         seated: Boolean(remoteSeat),
         seatY: remoteSeat?.seatY ?? 0.46,
+        atTable: remoteSeat ? remoteSeat.type !== 'sofa' : true,
         hasCoffee: Boolean(d.hasCoffee),
         hasSnack: Boolean(d.hasSnack),
       });

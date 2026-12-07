@@ -231,22 +231,27 @@ function getSharedHairGeometries() {
     bangSide: createCurvedHairLockGeo({ width: 0.094, length: 0.142, thickness: 0.031, curveZ: 0.024, tipCurl: -0.014, swayX: -0.012 }),
     bangWispy: createCurvedHairLockGeo({ width: 0.078, length: 0.122, thickness: 0.026, curveZ: 0.024, tipCurl: -0.010, swayX: 0.008 }),
     // 臉側柔順修臉鬢髮束（自然向內微彎修飾臉型、完整露出雙耳）
-    sideTendril: createCurvedHairLockGeo({ width: 0.078, length: 0.195, thickness: 0.032, curveZ: 0.016, tipCurl: -0.028, swayX: 0.008 }),
-    shortSideburn: createCurvedHairLockGeo({ width: 0.064, length: 0.118, thickness: 0.026, curveZ: 0.008, tipCurl: -0.008 }),
+    sideTendril: createCurvedHairLockGeo({ width: 0.082, length: 0.205, thickness: 0.034, curveZ: 0.018, tipCurl: -0.032, swayX: 0.008 }),
+    shortSideburn: createCurvedHairLockGeo({ width: 0.068, length: 0.122, thickness: 0.028, curveZ: 0.010, tipCurl: -0.008 }),
+    // 男生專屬後腦勺立體蓬鬆漸層髮束（向外微拱豐盈後腦輪廓，徹底告別呆板平頭圓球！）
+    maleCrownTuft: createCurvedHairLockGeo({ width: 0.116, length: 0.165, thickness: 0.044, curveZ: 0.038, tipCurl: -0.012, swayX: 0.016 }),
+    maleBackUpper: createCurvedHairLockGeo({ width: 0.122, length: 0.175, thickness: 0.046, curveZ: 0.032, tipCurl: -0.020, swayX: 0.012 }),
+    maleBackMid: createCurvedHairLockGeo({ width: 0.106, length: 0.148, thickness: 0.040, curveZ: 0.022, tipCurl: -0.018, swayX: -0.010 }),
+    maleNapeFeather: createCurvedHairLockGeo({ width: 0.086, length: 0.120, thickness: 0.032, curveZ: 0.014, tipCurl: -0.012 }),
     // 沙龍級層次短髮／C字內彎鮑伯／浪漫波浪／高馬尾流線髮束
     crownSweep: createCurvedHairLockGeo({ width: 0.135, length: 0.20, thickness: 0.040, curveZ: 0.032, tipCurl: -0.016, swayX: 0.018 }),
-    shortLayer: createCurvedHairLockGeo({ width: 0.110, length: 0.162, thickness: 0.036, curveZ: 0.018, tipCurl: -0.016 }),
-    bobCurl: createCurvedHairLockGeo({ width: 0.132, length: 0.252, thickness: 0.048, curveZ: 0.030, tipCurl: -0.062 }),
-    waveLock: createCurvedHairLockGeo({ width: 0.118, length: 0.215, thickness: 0.044, curveZ: 0.034, tipCurl: 0.024, swayX: 0.022 }),
-    ponytailMain: createCurvedHairLockGeo({ width: 0.142, length: 0.32, thickness: 0.072, curveZ: 0.068, tipCurl: 0.045, swayX: 0.010 }),
-    ponytailPlume: createCurvedHairLockGeo({ width: 0.096, length: 0.275, thickness: 0.048, curveZ: 0.054, tipCurl: 0.038, swayX: -0.016 }),
+    shortLayer: createCurvedHairLockGeo({ width: 0.114, length: 0.165, thickness: 0.038, curveZ: 0.022, tipCurl: -0.016 }),
+    bobCurl: createCurvedHairLockGeo({ width: 0.136, length: 0.256, thickness: 0.050, curveZ: 0.032, tipCurl: -0.065 }),
+    waveLock: createCurvedHairLockGeo({ width: 0.120, length: 0.218, thickness: 0.045, curveZ: 0.036, tipCurl: 0.024, swayX: 0.022 }),
+    ponytailMain: createCurvedHairLockGeo({ width: 0.146, length: 0.33, thickness: 0.075, curveZ: 0.072, tipCurl: 0.048, swayX: 0.010 }),
+    ponytailPlume: createCurvedHairLockGeo({ width: 0.102, length: 0.285, thickness: 0.050, curveZ: 0.058, tipCurl: 0.040, swayX: -0.018 }),
   };
   return sharedHairGeos;
 }
 
 function getSharedHitProxyGeo() {
   if (!sharedHitProxyGeo) {
-    sharedHitProxyGeo = new THREE.CylinderGeometry(0.38, 0.38, 1.56, 8);
+    sharedHitProxyGeo = new THREE.CylinderGeometry(0.36, 0.36, 1.62, 10);
   }
   return sharedHitProxyGeo;
 }
@@ -264,17 +269,20 @@ function getSharedHitProxyMat() {
 
 function getSharedShadowDisc() {
   if (!sharedShadowGeo) {
-    sharedShadowGeo = new THREE.CircleGeometry(0.29, 14);
+    sharedShadowGeo = new THREE.CircleGeometry(0.29, 16);
     sharedShadowMat = new THREE.MeshBasicMaterial({
       color: 0x3A2E25,
       transparent: true,
       opacity: 0.20,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
     });
   }
   const mesh = new THREE.Mesh(sharedShadowGeo, sharedShadowMat);
   mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = 0.014;
+  mesh.position.y = 0.028;
   mesh.userData.skipBatch = true;
   return mesh;
 }
@@ -492,13 +500,21 @@ export class AvatarController {
     this.presetId = preset.id;
     const isFemaleStyle = preset.id === 'female' || ['bob', 'bun', 'ponytail', 'twinBun'].includes(preset.hairStyle);
 
-    // 自然適度次表面補光＋1800 根擬真絲滑毛髮纖維材質！
+    // 自然適度次表面補光＋2000 根擬真絲滑毛髮纖維＋同色系針織羅紋／奶白內搭分層材質！
     const skinMat = getToonLitMat(preset.skin, 0.24);
     const hairMat = getRealisticHairMaterial(preset.hair, preset.hairHighlight);
     const shirtMat = getToonLitMat(preset.shirt, 0.12);
+    const shirtRibHex = new THREE.Color(preset.shirt).multiplyScalar(0.83).getHex();
+    const shirtRibMat = getToonLitMat(shirtRibHex, 0.10);
+    const innerTeeMat = getToonLitMat(0xFAF5EC, 0.16);
     const pantsMat = getToonLitMat(preset.pants, 0.10);
+    const pantsCuffHex = new THREE.Color(preset.pants).multiplyScalar(0.88).getHex();
+    const pantsCuffMat = getToonLitMat(pantsCuffHex, 0.10);
     const shoeMat = getToonLitMat(preset.shoes, 0.12);
-    const soleMat = getToonLitMat(0xF6F0E6, 0.14);
+    const suedeTrimHex = new THREE.Color(preset.shoes).lerp(new THREE.Color(0xD8CFC0), 0.32).getHex();
+    const suedeTrimMat = getToonLitMat(suedeTrimHex, 0.12);
+    const soleMat = getToonLitMat(0xFAF4EA, 0.16);
+    const gumSoleMat = getToonLitMat(0xC69A6B, 0.10);
     const accentMat = getToonLitMat(preset.accent, 0.16);
     const hatMat = getToonLitMat(preset.hatColor || preset.accent, 0.16);
     const hatTrimMat = getToonLitMat(preset.trimColor || 0xFFFDF8, 0.18);
@@ -506,7 +522,7 @@ export class AvatarController {
     this.shadowDisc = getSharedShadowDisc();
     this.bodyGroup.add(this.shadowDisc);
 
-    // ==================== 雙段式平滑腿部＋立體潮鞋 ====================
+    // ==================== 雙段式修長腿部＋韓系復古德訓休閒潮鞋（無縫襪口、麂皮鞋頭、焦糖生膠底、立體鞋帶！） ====================
     const makeLeg = (x) => {
       const hipPivot = new THREE.Group();
       hipPivot.position.set(x, 0.44, 0);
@@ -514,7 +530,7 @@ export class AvatarController {
       const thighGroup = new THREE.Group();
       const hipBall = new THREE.Mesh(new THREE.SphereGeometry(0.074, 10, 8), pantsMat);
       thighGroup.add(hipBall);
-      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.066, 0.21, 10), pantsMat);
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.065, 0.21, 12), pantsMat);
       thigh.position.y = -0.105;
       thighGroup.add(thigh);
       batchStaticMeshes(thighGroup);
@@ -524,49 +540,74 @@ export class AvatarController {
       kneePivot.position.set(0, -0.205, 0);
 
       const lowerLegGroup = new THREE.Group();
-      const kneeBall = new THREE.Mesh(new THREE.SphereGeometry(0.066, 10, 8), pantsMat);
+      const kneeBall = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), pantsMat);
       lowerLegGroup.add(kneeBall);
 
-      const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.056, 0.175, 10), pantsMat);
-      calf.position.y = -0.088;
+      const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.063, 0.054, 0.165, 12), pantsMat);
+      calf.position.y = -0.084;
       lowerLegGroup.add(calf);
 
-      const ankleCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.024, 10), soleMat);
-      ankleCuff.position.y = -0.172;
-      lowerLegGroup.add(ankleCuff);
+      // 精緻反摺九分褲管口＋奶白羅紋中筒襪（無縫銜接鞋口，0 斷層！）
+      const pantRoll = new THREE.Mesh(new THREE.TorusGeometry(0.053, 0.010, 8, 16), pantsCuffMat);
+      pantRoll.rotation.x = Math.PI / 2;
+      pantRoll.position.y = -0.164;
+      lowerLegGroup.add(pantRoll);
+
+      const crewSock = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.046, 0.048, 12), innerTeeMat);
+      crewSock.position.y = -0.186;
+      lowerLegGroup.add(crewSock);
 
       const shoeGroup = new THREE.Group();
-      shoeGroup.position.set(0, -0.215, 0.02);
+      shoeGroup.position.set(0, -0.212, 0.024);
 
-      const soleMid = new THREE.Mesh(new THREE.BoxGeometry(0.128, 0.024, 0.16), soleMat);
-      soleMid.position.set(0, -0.012, 0.005);
-      shoeGroup.add(soleMid);
+      // 1. 焦糖生膠防滑大底（底緣切齊地面 y=0）
+      const gumOutsole = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.078, 6, 14), gumSoleMat);
+      gumOutsole.rotation.x = Math.PI / 2;
+      gumOutsole.scale.set(1.06, 1.0, 0.18);
+      gumOutsole.position.set(0, -0.017, 0.008);
+      shoeGroup.add(gumOutsole);
 
-      const soleToe = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.024, 10), soleMat);
-      soleToe.position.set(0, -0.012, 0.082);
-      shoeGroup.add(soleToe);
+      // 2. 圓潤奶油白復古微厚中底
+      const midSole = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.080, 6, 14), soleMat);
+      midSole.rotation.x = Math.PI / 2;
+      midSole.scale.set(1.08, 1.0, 0.30);
+      midSole.position.set(0, -0.004, 0.008);
+      shoeGroup.add(midSole);
 
-      const soleHeel = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.024, 10), soleMat);
-      soleHeel.position.set(0, -0.012, -0.065);
-      shoeGroup.add(soleHeel);
+      // 3. 流線圓頭鞋面主體（告別生硬方塊感！）
+      const vampUpper = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.070, 8, 14), shoeMat);
+      vampUpper.rotation.x = Math.PI / 2;
+      vampUpper.scale.set(1.04, 1.0, 0.66);
+      vampUpper.position.set(0, 0.022, 0.006);
+      shoeGroup.add(vampUpper);
 
-      const upperBody = new THREE.Mesh(new THREE.BoxGeometry(0.118, 0.062, 0.145), shoeMat);
-      upperBody.position.set(0, 0.028, 0.0);
-      shoeGroup.add(upperBody);
+      // 4. 德訓鞋圓弧麂皮鞋頭拼接片
+      const suedeToe = new THREE.Mesh(
+        new THREE.SphereGeometry(0.055, 12, 8, 0, Math.PI, 0, Math.PI * 0.55),
+        suedeTrimMat
+      );
+      suedeToe.scale.set(1.02, 0.54, 1.05);
+      suedeToe.position.set(0, 0.010, 0.044);
+      shoeGroup.add(suedeToe);
 
-      const toeCap = new THREE.Mesh(new THREE.SphereGeometry(0.061, 10, 8), shoeMat);
-      toeCap.scale.set(0.98, 0.62, 1.08);
-      toeCap.position.set(0, 0.018, 0.074);
-      shoeGroup.add(toeCap);
+      // 5. 柔軟包覆鞋領滾邊與後跟撞色小拉片
+      const shoeCollar = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.010, 8, 16), soleMat);
+      shoeCollar.rotation.x = Math.PI / 2 + 0.08;
+      shoeCollar.position.set(0, 0.046, -0.022);
+      shoeGroup.add(shoeCollar);
 
-      const heelCup = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.06, 0.062, 10), shoeMat);
-      heelCup.position.set(0, 0.028, -0.064);
-      shoeGroup.add(heelCup);
+      const heelTab = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.028, 0.014), accentMat);
+      heelTab.position.set(0, 0.040, -0.072);
+      heelTab.rotation.x = 0.15;
+      shoeGroup.add(heelTab);
 
-      const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.048, 0.032), accentMat);
-      tongue.position.set(0, 0.056, 0.032);
-      tongue.rotation.x = -0.32;
-      shoeGroup.add(tongue);
+      // 6. 兩道精緻立體純白橫向鞋帶
+      [0.020, 0.042].forEach((lz, lIdx) => {
+        const lace = new THREE.Mesh(new THREE.CapsuleGeometry(0.0055, 0.042, 4, 8), innerTeeMat);
+        lace.rotation.z = Math.PI / 2;
+        lace.position.set(0, 0.048 - lIdx * 0.007, lz);
+        shoeGroup.add(lace);
+      });
 
       lowerLegGroup.add(shoeGroup);
       batchStaticMeshes(lowerLegGroup);
@@ -584,19 +625,36 @@ export class AvatarController {
     this.parts.rightHip = rightLegPair.hip;
     this.parts.rightKnee = rightLegPair.knee;
 
-    // ==================== 軀幹＋無縫連體肩膀橋接結構（徹底消除肩膀與身體脫節破圖！） ====================
+    // ==================== 軀幹＋立體剪裁針織羅紋下襬＋假兩件內搭白邊（告別游泳圈下襬！） ====================
     const torsoGroup = new THREE.Group();
     torsoGroup.position.set(0, 0.44, 0);
 
-    const hipBase = new THREE.Mesh(new THREE.CylinderGeometry(0.178, 0.168, 0.12, 12), pantsMat);
-    hipBase.scale.set(1.06, 1, 0.86);
-    hipBase.position.y = 0.045;
+    const hipBase = new THREE.Mesh(new THREE.CylinderGeometry(0.174, 0.164, 0.11, 14), pantsMat);
+    hipBase.scale.set(1.05, 1, 0.85);
+    hipBase.position.y = 0.038;
     torsoGroup.add(hipBase);
 
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.184, 0.23, 8, 14), shirtMat);
-    torso.scale.set(1.06, 1.0, 0.86);
-    torso.position.y = 0.25;
-    torsoGroup.add(torso);
+    // 上半身圓潤胸廓＋自然順修微傘狀下擺剪裁
+    const upperChest = new THREE.Mesh(new THREE.CapsuleGeometry(0.180, 0.19, 10, 16), shirtMat);
+    upperChest.scale.set(1.06, 1.0, 0.86);
+    upperChest.position.y = 0.275;
+    torsoGroup.add(upperChest);
+
+    const lowerDrape = new THREE.Mesh(new THREE.CylinderGeometry(0.180, 0.188, 0.145, 18), shirtMat);
+    lowerDrape.scale.set(1.06, 1.0, 0.87);
+    lowerDrape.position.y = 0.165;
+    torsoGroup.add(lowerDrape);
+
+    // 同色系深一階針織收口羅紋衣擺＋俐落微露奶油白內搭衣緣
+    const ribHem = new THREE.Mesh(new THREE.CylinderGeometry(0.189, 0.185, 0.032, 18), shirtRibMat);
+    ribHem.scale.set(1.06, 1.0, 0.87);
+    ribHem.position.y = 0.084;
+    torsoGroup.add(ribHem);
+
+    const layeredTeeHem = new THREE.Mesh(new THREE.CylinderGeometry(0.184, 0.186, 0.018, 18), innerTeeMat);
+    layeredTeeHem.scale.set(1.05, 1.0, 0.86);
+    layeredTeeHem.position.y = 0.063;
+    torsoGroup.add(layeredTeeHem);
 
     // 關鍵連肩鎖骨／斜方肌圓潤橫樑：由左肩 (-0.21) 橫貫至右肩 (+0.21)，與雙臂球型關節同心深嵌，100% 連體無縫！
     const shoulderYoke = new THREE.Mesh(new THREE.CapsuleGeometry(0.088, 0.235, 8, 12), shirtMat);
@@ -609,62 +667,60 @@ export class AvatarController {
     if (preset.vestColor) {
       const innerMat = getToonLitMat(preset.vestColor, 0.14);
       const chestPanel = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 0.024), innerMat);
-      chestPanel.position.set(0, 0.30, 0.152);
+      chestPanel.position.set(0, 0.30, 0.154);
       torsoGroup.add(chestPanel);
     }
-
-    const hem = new THREE.Mesh(new THREE.TorusGeometry(0.166, 0.022, 6, 12), accentMat);
-    hem.scale.set(1.08, 0.86, 1);
-    hem.rotation.x = Math.PI / 2;
-    hem.position.y = 0.115;
-    torsoGroup.add(hem);
 
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.072, 0.12, 10), skinMat);
     neck.position.y = 0.475;
     torsoGroup.add(neck);
 
-    const badge = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.088, 0.014), soleMat);
-    badge.position.set(0.075, 0.295, 0.16);
+    const badge = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.082, 0.014), innerTeeMat);
+    badge.position.set(0.076, 0.295, 0.162);
     torsoGroup.add(badge);
-    const badgeStripe = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.022, 0.016), accentMat);
-    badgeStripe.position.set(0.075, 0.326, 0.16);
+    const badgeStripe = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.020, 0.016), accentMat);
+    badgeStripe.position.set(0.076, 0.324, 0.163);
     torsoGroup.add(badgeStripe);
 
     if (preset.accessory === 'collar' || preset.accessory === 'hairBow' || preset.accessory === 'headband') {
-      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.028, 6, 12), accentMat);
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.096, 0.024, 8, 16), innerTeeMat);
       collar.rotation.x = Math.PI / 2;
       collar.position.y = 0.448;
       torsoGroup.add(collar);
     } else if (preset.accessory === 'scarf') {
-      const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.044, 8, 14), accentMat);
+      const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.042, 8, 16), accentMat);
       scarf.rotation.x = Math.PI / 2;
       scarf.position.y = 0.45;
       torsoGroup.add(scarf);
-      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.076, 0.2, 0.036), accentMat);
-      tail.position.set(0.068, 0.32, 0.154);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.19, 0.034), accentMat);
+      tail.position.set(0.068, 0.32, 0.156);
       tail.rotation.z = -0.15;
       torsoGroup.add(tail);
     } else if (preset.accessory === 'tie') {
-      const tie = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.21, 4), accentMat);
+      const collarV = new THREE.Mesh(new THREE.TorusGeometry(0.094, 0.020, 8, 16), innerTeeMat);
+      collarV.rotation.x = Math.PI / 2;
+      collarV.position.y = 0.448;
+      torsoGroup.add(collarV);
+      const tie = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.20, 4), accentMat);
       tie.rotation.x = Math.PI;
-      tie.position.set(0, 0.31, 0.165);
+      tie.position.set(0, 0.31, 0.166);
       torsoGroup.add(tie);
     } else if (preset.accessory === 'apronCap') {
-      const apron = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.03), hatMat);
-      apron.position.set(0, 0.19, 0.158);
+      const apron = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.32, 0.028), hatMat);
+      apron.position.set(0, 0.20, 0.160);
       torsoGroup.add(apron);
       [-0.082, 0.082].forEach((sx) => {
-        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.15, 0.024), hatMat);
-        strap.position.set(sx, 0.385, 0.136);
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.15, 0.024), hatMat);
+        strap.position.set(sx, 0.39, 0.138);
         torsoGroup.add(strap);
       });
-      const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 0.02), hatTrimMat);
-      pocket.position.set(0, 0.13, 0.174);
+      const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.085, 0.020), hatTrimMat);
+      pocket.position.set(0, 0.145, 0.176);
       torsoGroup.add(pocket);
     } else {
       for (let b = 0; b < 3; b += 1) {
-        const btn = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 6), accentMat);
-        btn.position.set(0, 0.35 - b * 0.075, 0.162);
+        const btn = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 8), innerTeeMat);
+        btn.position.set(0, 0.34 - b * 0.075, 0.164);
         torsoGroup.add(btn);
       }
     }
@@ -673,27 +729,42 @@ export class AvatarController {
     this.bodyGroup.add(torsoGroup);
     this.parts.torso = torsoGroup;
 
-    // ==================== 無縫球窩關節手臂（內嵌於 ±0.192 肩窩處，零脫節＋手長適配打字觸鍵盤！） ====================
+    // ==================== 無縫球窩關節手臂＋精緻束口羅紋袖口＋立體拇指小手 ====================
     const makeArm = (x, isRight) => {
       const pivot = new THREE.Group();
       pivot.position.set(x, 0.835, 0);
 
       const armStatic = new THREE.Group();
-      // 加大圓潤肩球 (r=0.078) 與軀幹 shoulderYoke 同心重疊，任何旋轉角度皆平滑連體不破圖！
-      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.078, 10, 8), shirtMat);
+      const offX = isRight ? 0.012 : -0.012;
+      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.078, 12, 10), shirtMat);
       armStatic.add(shoulder);
 
-      const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.205, 6, 10), shirtMat);
-      sleeve.position.set(isRight ? 0.012 : -0.012, -0.135, 0);
+      // 順修微收錐形針織長袖
+      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.052, 0.195, 14), shirtMat);
+      sleeve.position.set(offX, -0.118, 0);
       armStatic.add(sleeve);
 
-      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.034, 8), accentMat);
-      cuff.position.set(isRight ? 0.014 : -0.014, -0.245, 0);
-      armStatic.add(cuff);
+      // 同色系羅紋束口袖＋微露奶油白襯衫內袖邊
+      const ribCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.048, 0.032, 14), shirtRibMat);
+      ribCuff.position.set(offX * 1.1, -0.228, 0);
+      armStatic.add(ribCuff);
 
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), skinMat);
-      hand.position.set(isRight ? 0.014 : -0.014, -0.302, 0.008);
+      const innerCuff = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.0075, 6, 14), innerTeeMat);
+      innerCuff.rotation.x = Math.PI / 2;
+      innerCuff.position.set(offX * 1.15, -0.246, 0);
+      armStatic.add(innerCuff);
+
+      // 圓潤立體連指小手掌＋可愛小拇指
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.049, 12, 10), skinMat);
+      hand.scale.set(0.92, 1.08, 0.82);
+      hand.position.set(offX * 1.15, -0.292, 0.008);
       armStatic.add(hand);
+
+      const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 8), skinMat);
+      thumb.scale.set(0.85, 1.15, 0.85);
+      thumb.position.set(offX * 1.15 + (isRight ? -0.034 : 0.034), -0.280, 0.026);
+      thumb.rotation.z = isRight ? 0.45 : -0.45;
+      armStatic.add(thumb);
 
       batchStaticMeshes(armStatic);
       pivot.add(armStatic);
@@ -774,102 +845,183 @@ export class AvatarController {
 
     const hGeos = getSharedHairGeometries();
     const wearsBeret = preset.accessory === 'beret';
-    const wearsArchBand = preset.accessory === 'headband' || preset.accessory === 'headphones';
+    const wearsHeadphones = preset.accessory === 'headphones';
+
+    // 共用「立體花瓣皺褶大腸髮圈（Scrunchie）」建構輔助（讓所有戴髮圈的丸子頭／雙丸子／高馬尾精緻度大升級！）
+    const buildPlushScrunchie = (radius = 0.076, tube = 0.022, mat = accentMat) => {
+      const sg = new THREE.Group();
+      const core = new THREE.Mesh(new THREE.TorusGeometry(radius, tube * 0.78, 8, 18), mat);
+      sg.add(core);
+      for (let i = 0; i < 9; i += 1) {
+        const a = (i / 9) * Math.PI * 2;
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(tube * 1.12, 8, 8), mat);
+        puff.scale.set(1.15, 0.88, 0.92);
+        puff.position.set(Math.cos(a) * radius, Math.sin(a) * radius, 0);
+        puff.rotation.z = a;
+        sg.add(puff);
+      }
+      return sg;
+    };
+
+    // 共用「立體男生後腦勺漸層剪裁」建構輔助（髮束半徑 > 髮殼 0.303，立體飽滿絕不扁平！）
+    const addSculptedMaleBackHair = (includeCrownWhorl = true) => {
+      if (includeCrownWhorl && !wearsHeadphones) {
+        // 1. 頭頂髮旋蓬鬆立體抓髮層
+        [-0.72, -0.36, 0, 0.36, 0.72].forEach((ang, idx) => {
+          const tuft = new THREE.Mesh(hGeos.maleCrownTuft, hairMat);
+          tuft.rotation.order = 'YXZ';
+          tuft.position.set(Math.sin(ang) * 0.145, 0.278 - (idx % 2) * 0.008, -0.075 - Math.cos(ang) * 0.145);
+          tuft.rotation.set(-0.38, Math.PI - ang, (idx - 2) * 0.05);
+          headGroup.add(tuft);
+        });
+      }
+      // 2. 後腦枕骨飽滿立體層次髮束（突出髮殼表面塑造自然男頭圓弧線條！）
+      [-1.08, -0.82, -0.56, -0.28, 0, 0.28, 0.56, 0.82, 1.08].forEach((ang, idx) => {
+        const upper = new THREE.Mesh(hGeos.maleBackUpper, hairMat);
+        upper.rotation.order = 'YXZ';
+        upper.position.set(Math.sin(ang) * 0.296, 0.186 - (idx % 2) * 0.010, -Math.cos(ang) * 0.294 - 0.006);
+        upper.rotation.set(-0.15, Math.PI - ang, (idx % 2 === 0 ? 1 : -1) * 0.05);
+        headGroup.add(upper);
+      });
+      // 3. 中段斜切銜接漸層髮束
+      [-0.90, -0.60, -0.30, 0, 0.30, 0.60, 0.90].forEach((ang, idx) => {
+        const mid = new THREE.Mesh(hGeos.maleBackMid, hairMat);
+        mid.rotation.order = 'YXZ';
+        mid.position.set(Math.sin(ang) * 0.288, 0.106 + (idx % 2) * 0.006, -Math.cos(ang) * 0.288 - 0.006);
+        mid.rotation.set(-0.11, Math.PI - ang, 0);
+        headGroup.add(mid);
+      });
+      // 4. 後頸俐落收尖層次髮尾
+      [-0.58, -0.29, 0, 0.29, 0.58].forEach((ang) => {
+        const nape = new THREE.Mesh(hGeos.maleNapeFeather, hairMat);
+        nape.rotation.order = 'YXZ';
+        nape.position.set(Math.sin(ang) * 0.268, 0.032, -Math.cos(ang) * 0.274 - 0.004);
+        nape.rotation.set(-0.06, Math.PI - ang, 0);
+        headGroup.add(nape);
+      });
+    };
 
     if (preset.accessory === 'apronCap') {
-      // ===== 工讀生專屬：森林松綠棒球帽＋帽緣下方深栗棕短髮（嚴格分層，0% 穿出帽頂或帽簷！） =====
+      // ===== 工讀生阿凱專屬：文創雙色拼接六片式棒球帽（松綠帽冠＋暖卡其彎帽舌＋立體男髮後腦勺！） =====
+      const capBillMat = getToonLitMat(0xCFA577, 0.14);
+      const capSeamMat = getToonLitMat(0x21523C, 0.10);
+
       const underBackHair = new THREE.Mesh(
-        new THREE.SphereGeometry(0.280, 22, 12, Math.PI * 1.03, Math.PI * 0.94, Math.PI * 0.43, Math.PI * 0.26),
+        new THREE.SphereGeometry(0.282, 24, 12, Math.PI * 0.96, Math.PI * 1.08, Math.PI * 0.40, Math.PI * 0.30),
         hairMat
       );
-      underBackHair.scale.set(1.04, 0.96, 1.03);
-      underBackHair.position.set(0, 0.012, -0.006);
+      underBackHair.scale.set(1.05, 0.98, 1.04);
+      underBackHair.position.set(0, 0.016, -0.006);
       headGroup.add(underBackHair);
 
-      // 後頸收束層次短髮（嚴格低於帽緣 y = 0.144）
-      [-0.54, -0.36, -0.18, 0, 0.18, 0.36, 0.54].forEach((ang) => {
-        const lock = new THREE.Mesh(hGeos.shortSideburn, hairMat);
+      // 帽後露出自然立體男生漸層後髮（不再扁平！）
+      [-0.78, -0.52, -0.26, 0, 0.26, 0.52, 0.78].forEach((ang, idx) => {
+        const mid = new THREE.Mesh(hGeos.maleBackMid, hairMat);
+        mid.rotation.order = 'YXZ';
+        mid.scale.set(0.95, 0.82, 0.95);
+        mid.position.set(Math.sin(ang) * 0.282, 0.102 - (idx % 2) * 0.005, -Math.cos(ang) * 0.284 - 0.005);
+        mid.rotation.set(-0.10, Math.PI - ang, 0);
+        headGroup.add(mid);
+      });
+      [-0.50, -0.25, 0, 0.25, 0.50].forEach((ang) => {
+        const lock = new THREE.Mesh(hGeos.maleNapeFeather, hairMat);
         lock.rotation.order = 'YXZ';
-        lock.position.set(Math.sin(ang) * 0.252, 0.008, -Math.cos(ang) * 0.256);
-        lock.rotation.set(-0.08, Math.PI - ang, 0);
+        lock.position.set(Math.sin(ang) * 0.265, 0.028, -Math.cos(ang) * 0.270);
+        lock.rotation.set(-0.06, Math.PI - ang, 0);
         headGroup.add(lock);
       });
 
-      // 兩側耳前俐落鬢角（起點 y = 0.108，完全藏於帽緣內側下方）
+      // 兩側耳前清爽男鬢角與帽舌下自然微露碎瀏海
       [-1, 1].forEach((side) => {
         const sideburn = new THREE.Mesh(hGeos.shortSideburn, hairMat);
         sideburn.rotation.order = 'YXZ';
-        sideburn.scale.set(0.92, 0.88, 0.90);
-        sideburn.position.set(side * 0.256, 0.108, 0.086);
-        sideburn.rotation.set(-0.05, side * 1.18, 0);
+        sideburn.scale.set(0.92, 0.86, 0.90);
+        sideburn.position.set(side * 0.258, 0.108, 0.088);
+        sideburn.rotation.set(-0.04, side * 1.18, 0);
         headGroup.add(sideburn);
       });
-
-      // 帽簷正下方微露清爽碎瀏海（y = 0.112 嚴格低於帽簷 y = 0.146，絕不刺穿帽舌！）
       [-0.082, 0.0, 0.082].forEach((fx, idx) => {
         const peekBang = new THREE.Mesh(hGeos.bangWispy, hairMat);
         peekBang.rotation.order = 'YXZ';
-        peekBang.scale.set(0.86, 0.48, 0.72);
-        peekBang.position.set(fx, 0.112, 0.246);
-        peekBang.rotation.set(0.04, fx * 1.25, 0.14 - idx * 0.14);
+        peekBang.scale.set(0.86, 0.46, 0.72);
+        peekBang.position.set(fx, 0.108, 0.246);
+        peekBang.rotation.set(0.04, fx * 1.25, 0.12 - idx * 0.12);
         headGroup.add(peekBang);
       });
 
-      // 一體成型飽滿棒球帽冠（半徑外擴包覆頭頂，零重疊閃爍）
+      // 貼合頭型的流線六片式棒球帽冠（移除突兀粗白圈，改為精緻車線與後調節釦帶！）
+      const capGroup = new THREE.Group();
+      capGroup.position.set(0, 0.032, -0.004);
+      capGroup.rotation.x = -0.04;
+
       const capCrown = new THREE.Mesh(
-        new THREE.SphereGeometry(0.294, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.45),
+        new THREE.SphereGeometry(0.289, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.46),
         hatMat
       );
-      capCrown.scale.set(1.04, 1.02, 1.04);
-      capCrown.position.set(0, 0.040, -0.004);
-      headGroup.add(capCrown);
+      capCrown.scale.set(1.035, 1.00, 1.045);
+      capGroup.add(capCrown);
 
-      // 米白立體帽緣滾邊圈
-      const capRimBand = new THREE.Mesh(
-        new THREE.TorusGeometry(0.284, 0.013, 8, 26),
-        hatTrimMat
-      );
-      capRimBand.rotation.x = Math.PI / 2;
-      capRimBand.position.set(0, 0.144, -0.004);
-      headGroup.add(capRimBand);
+      // 六片式帽冠立體車縫細壓線
+      [0, Math.PI / 3, (Math.PI * 2) / 3].forEach((ry) => {
+        const seam = new THREE.Mesh(
+          new THREE.TorusGeometry(0.291, 0.0038, 6, 24, Math.PI * 0.88),
+          capSeamMat
+        );
+        seam.rotation.y = ry;
+        seam.rotation.z = Math.PI * 0.06;
+        seam.scale.set(1.035, 1.00, 1.045);
+        capGroup.add(seam);
+      });
 
-      const emblem = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.040, 0.014, 16), hatTrimMat);
-      emblem.rotation.x = Math.PI * 0.36;
-      emblem.position.set(0, 0.220, 0.268);
-      headGroup.add(emblem);
+      // 正面極簡文創奶油織標小布章
+      const patch = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.042, 0.014), hatTrimMat);
+      patch.position.set(0, 0.168, 0.264);
+      patch.rotation.x = -0.36;
+      capGroup.add(patch);
 
-      const capBtn = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), hatTrimMat);
-      capBtn.position.set(0, 0.338, -0.004);
-      headGroup.add(capBtn);
+      // 頂部同色包布小帽釦
+      const capBtn = new THREE.Mesh(new THREE.SphereGeometry(0.020, 10, 8), capBillMat);
+      capBtn.scale.set(1, 0.55, 1);
+      capBtn.position.set(0, 0.292, 0);
+      capGroup.add(capBtn);
 
+      // 背後精緻皮革調節帶與金屬小方釦
+      const backStrap = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.022, 0.016), capBillMat);
+      backStrap.position.set(0, 0.098, -0.288);
+      capGroup.add(backStrap);
+
+      // 弧形立體暖卡其棒球彎帽舌（向前自然延伸彎折，帥氣俐落！）
       const visor = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.244, 0.260, 0.022, 22, 1, false, -Math.PI * 0.39, Math.PI * 0.78),
-        hatMat
+        new THREE.CylinderGeometry(0.248, 0.268, 0.020, 26, 1, false, -Math.PI * 0.36, Math.PI * 0.72),
+        capBillMat
       );
-      visor.position.set(0, 0.146, 0.148);
-      visor.rotation.x = 0.10;
-      headGroup.add(visor);
+      visor.scale.set(0.96, 1.0, 1.18);
+      visor.position.set(0, 0.106, 0.128);
+      visor.rotation.x = 0.16;
+      capGroup.add(visor);
 
-      const visorTrim = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.252, 0.266, 0.012, 22, 1, false, -Math.PI * 0.39, Math.PI * 0.78),
-        hatTrimMat
-      );
-      visorTrim.position.set(0, 0.139, 0.154);
-      visorTrim.rotation.x = 0.10;
-      headGroup.add(visorTrim);
+      headGroup.add(capGroup);
     } else {
-      // ===== 精品沙龍級柔順立體髮型（針對貝雷帽／髮箍精準分層，徹底杜絕穿模破圖！） =====
+      // ===== 精品沙龍級柔順立體髮型（貝雷帽 360° 上緣＋後腦鬢邊全包覆零露白，同時正面臉蛋 100% 清爽不遮眼！） =====
       if (wearsBeret) {
-        // 戴貝雷帽時：頭頂完全由飽滿貝雷帽覆蓋，僅建立帽圈（y = 0.205）以下的後腦髮層，100% 不穿出帽頂！
-        const beretUnderBack = new THREE.Mesh(
-          new THREE.SphereGeometry(0.286, 24, 12, Math.PI * 0.98, Math.PI * 1.04, Math.PI * 0.36, Math.PI * 0.33),
+        // 1. 額頭上緣至帽內 360° 環繞髮圈層（下緣停在 y ≈ 0.118 絕不遮臉，上緣收於 y ≈ 0.270 深入貝雷帽內不穿頂！）
+        const beretUpperCrown = new THREE.Mesh(
+          new THREE.SphereGeometry(0.287, 26, 14, 0, Math.PI * 2, Math.PI * 0.18, Math.PI * 0.23),
           hairMat
         );
-        beretUnderBack.scale.set(1.05, 0.98, 1.04);
-        beretUnderBack.position.set(0, 0.018, -0.008);
-        headGroup.add(beretUnderBack);
+        beretUpperCrown.scale.set(1.06, 1.01, 1.05);
+        beretUpperCrown.position.set(0, 0.030, -0.006);
+        headGroup.add(beretUpperCrown);
+
+        // 2. 後腦與雙耳上方太陽穴包覆髮殼（phi 延伸至耳前 z ≈ +0.088，徹底消除帽緣兩側與後腦露白禿塊！）
+        const beretBackShell = new THREE.Mesh(
+          new THREE.SphereGeometry(0.289, 26, 14, Math.PI * 0.90, Math.PI * 1.20, Math.PI * 0.22, Math.PI * 0.46),
+          hairMat
+        );
+        beretBackShell.scale.set(1.06, 0.99, 1.05);
+        beretBackShell.position.set(0, 0.022, -0.008);
+        headGroup.add(beretBackShell);
       } else {
-        // 未戴貝雷帽時：飽滿圓潤天靈蓋與後腦絲滑髮殼基底
         const topCrown = new THREE.Mesh(
           new THREE.SphereGeometry(0.287, 26, 18, 0, Math.PI * 2, 0, Math.PI * 0.41),
           hairMat
@@ -879,20 +1031,20 @@ export class AvatarController {
         headGroup.add(topCrown);
 
         const backSkullShell = new THREE.Mesh(
-          new THREE.SphereGeometry(0.289, 26, 14, Math.PI * 1.00, Math.PI * 1.00, Math.PI * 0.25, Math.PI * 0.43),
+          new THREE.SphereGeometry(0.289, 26, 14, Math.PI * 0.92, Math.PI * 1.16, Math.PI * 0.25, Math.PI * 0.43),
           hairMat
         );
         backSkullShell.scale.set(1.06, 0.99, 1.05);
         backSkullShell.position.set(0, 0.022, -0.008);
         headGroup.add(backSkullShell);
 
-        // 若未配戴頂部髮箍／耳機，加上頭頂蓬鬆自然分線立體髮流束
-        if (!wearsArchBand) {
+        // 保留頭頂蓬鬆自然分線立體髮流束（包含戴髮箍角色，讓髮箍前後秀髮皆豐盈飽滿！）
+        if (!wearsHeadphones) {
           [
-            [-0.028, 0.290, 0.018, -0.20, -1.16, 0],
-            [0.036, 0.288, 0.018, -0.20, 1.16, 0],
-            [-0.055, 0.280, -0.038, -0.22, -1.84, 0],
-            [0.055, 0.278, -0.038, -0.22, 1.84, 0],
+            [-0.028, 0.288, 0.018, -0.20, -1.16, 0],
+            [0.036, 0.286, 0.018, -0.20, 1.16, 0],
+            [-0.055, 0.278, -0.042, -0.22, -1.84, 0],
+            [0.055, 0.276, -0.042, -0.22, 1.84, 0],
           ].forEach(([cx0, cy0, cz0, rx, ry, rz]) => {
             const sweep = new THREE.Mesh(hGeos.crownSweep, hairMat);
             sweep.rotation.order = 'YXZ';
@@ -903,18 +1055,18 @@ export class AvatarController {
         }
       }
 
-      // 3. 豐盈柔順前額瀏海（戴貝雷帽時髮根收於帽圈 y = 0.196 內側，自然從帽緣下方柔順垂出！）
-      const bangYOffset = wearsBeret ? -0.044 : 0;
-      const bangScaleY = wearsBeret ? 0.68 : 0.84;
+      // 3. 豐盈柔順前額瀏海（戴貝雷帽時髮根緊密銜接帽緣內側，兩側過渡柔順自然！）
+      const bangYOffset = wearsBeret ? -0.016 : 0;
+      const bangScaleY = wearsBeret ? 0.78 : 0.84;
       if (preset.hairStyle === 'parted') {
         const partedLocks = [
-          [-0.222, 0.204, 0.156, hGeos.bangSide, 0.04, -0.88, -0.12],
+          [-0.224, 0.204, 0.156, hGeos.bangSide, 0.04, -0.88, -0.12],
           [-0.160, 0.226, 0.190, hGeos.bangSide, 0.04, -0.58, -0.18],
           [-0.082, 0.244, 0.224, hGeos.bangMain, 0.04, -0.28, -0.24],
           [0.008, 0.248, 0.236, hGeos.bangMain, 0.04, 0.02, -0.26],
           [0.095, 0.242, 0.220, hGeos.bangWispy, 0.04, 0.34, 0.18],
           [0.162, 0.224, 0.190, hGeos.bangSide, 0.05, 0.60, 0.20],
-          [0.222, 0.204, 0.156, hGeos.bangSide, 0.04, 0.88, 0.12],
+          [0.224, 0.204, 0.156, hGeos.bangSide, 0.04, 0.88, 0.12],
         ];
         partedLocks.forEach(([bx, by, bz, geo, rx, ry, rz]) => {
           const lock = new THREE.Mesh(geo, hairMat);
@@ -926,160 +1078,229 @@ export class AvatarController {
         });
       } else {
         const airyBangs = [
-          [-0.224, 0.202, 0.154, hGeos.bangSide, 0.04, -0.88, -0.10],
-          [-0.168, 0.224, 0.188, hGeos.bangSide, 0.04, -0.60, -0.12],
-          [-0.100, 0.242, 0.222, hGeos.bangMain, 0.04, -0.32, -0.10],
-          [-0.032, 0.248, 0.236, hGeos.bangMain, 0.04, -0.08, -0.06],
-          [0.034, 0.248, 0.236, hGeos.bangMain, 0.04, 0.08, -0.08],
-          [0.102, 0.242, 0.222, hGeos.bangMain, 0.04, 0.32, 0.10],
-          [0.168, 0.224, 0.188, hGeos.bangSide, 0.04, 0.60, 0.12],
-          [0.224, 0.202, 0.154, hGeos.bangSide, 0.04, 0.88, 0.10],
+          [-0.226, 0.202, 0.154, hGeos.bangSide, 0.04, -0.88, -0.08],
+          [-0.168, 0.224, 0.188, hGeos.bangSide, 0.04, -0.60, -0.10],
+          [-0.100, 0.242, 0.222, hGeos.bangMain, 0.04, -0.32, -0.08],
+          [-0.032, 0.248, 0.236, hGeos.bangMain, 0.04, -0.08, -0.05],
+          [0.034, 0.248, 0.236, hGeos.bangMain, 0.04, 0.08, -0.06],
+          [0.102, 0.242, 0.222, hGeos.bangMain, 0.04, 0.32, 0.08],
+          [0.168, 0.224, 0.188, hGeos.bangSide, 0.04, 0.60, 0.10],
+          [0.226, 0.202, 0.154, hGeos.bangSide, 0.04, 0.88, 0.08],
         ];
         airyBangs.forEach(([bx, by, bz, geo, rx, ry, rz]) => {
           const lock = new THREE.Mesh(geo, hairMat);
           lock.rotation.order = 'YXZ';
-          lock.scale.set(1.04, bangScaleY, 1.0);
+          lock.scale.set(1.05, bangScaleY, 1.0);
           lock.position.set(bx, by + bangYOffset, bz);
           lock.rotation.set(rx, ry, rz);
           headGroup.add(lock);
         });
       }
 
-      // 4. 兩側臉頰柔順修臉鬢髮束（自然包覆太陽穴至臉頰、完整露出雙耳！）
+      // 4. 兩側臉頰柔順修臉鬢髮束（加厚加順，戴帽女生耳前與臉側曲線柔美不突兀！）
       [-1, 1].forEach((side) => {
         const tendril = new THREE.Mesh(isFemaleStyle ? hGeos.sideTendril : hGeos.shortSideburn, hairMat);
         tendril.rotation.order = 'YXZ';
-        tendril.position.set(side * 0.256, wearsBeret ? 0.132 : 0.148, 0.106);
-        tendril.rotation.set(-0.04, side * 1.14, 0);
+        tendril.position.set(side * 0.262, wearsBeret ? 0.156 : 0.152, 0.102);
+        tendril.rotation.set(-0.04, side * 1.12, 0);
         headGroup.add(tendril);
+
+        if (wearsBeret) {
+          // 戴帽女生耳際與耳後雙束柔順內彎側髮，讓前鬢角與後髮自然過渡無斷層！
+          [1.26, 1.46].forEach((absAng, sIdx) => {
+            const ang = side * absAng;
+            const rad = 0.275;
+            const earBackLock = new THREE.Mesh(hGeos.bobCurl, hairMat);
+            earBackLock.rotation.order = 'YXZ';
+            earBackLock.scale.set(0.86, 0.84 - sIdx * 0.06, 0.88);
+            earBackLock.position.set(Math.sin(ang) * rad * 1.04, 0.150 - sIdx * 0.006, -Math.cos(ang) * rad - 0.004);
+            earBackLock.rotation.set(-0.06, Math.PI - ang, 0);
+            headGroup.add(earBackLock);
+          });
+        }
       });
 
-      // 5. 各角色專屬沙龍級後髮剪影（全採用 YXZ 徑向對齊，豐盈柔順不貼頭皮！）
+      // 5. 各角色專屬沙龍級後髮剪影
       if (preset.hairStyle === 'bob') {
-        const bobAngles = [-1.06, -0.90, -0.74, -0.58, -0.42, -0.26, -0.12, 0, 0.12, 0.26, 0.42, 0.58, 0.74, 0.90, 1.06];
+        const bobAngles = [-1.14, -0.98, -0.82, -0.66, -0.50, -0.34, -0.18, 0, 0.18, 0.34, 0.50, 0.66, 0.82, 0.98, 1.14];
         bobAngles.forEach((ang, idx) => {
-          const rad = 0.270;
+          const rad = 0.274;
           const lock = new THREE.Mesh(hGeos.bobCurl, hairMat);
           lock.rotation.order = 'YXZ';
           lock.position.set(
             Math.sin(ang) * rad * 1.05,
-            (wearsBeret ? 0.118 : 0.136) - (idx % 2) * 0.006,
+            (wearsBeret ? 0.148 : 0.142) - (idx % 2) * 0.005,
             -Math.cos(ang) * rad - 0.006
           );
-          lock.rotation.set(-0.08, Math.PI - ang, 0);
+          lock.rotation.set(-0.07, Math.PI - ang, 0);
           headGroup.add(lock);
         });
       } else if (preset.hairStyle === 'twinBun') {
+        // 雙花苞丸子頭＋後腦柔順收攏髮流＋蓬鬆大腸髮圈
+        [-0.84, -0.56, -0.28, 0, 0.28, 0.56, 0.84].forEach((ang) => {
+          const backSweep = new THREE.Mesh(hGeos.shortLayer, hairMat);
+          backSweep.rotation.order = 'YXZ';
+          backSweep.scale.set(0.95, 0.85, 0.92);
+          backSweep.position.set(Math.sin(ang) * 0.286, 0.145, -Math.cos(ang) * 0.286);
+          backSweep.rotation.set(-0.08, Math.PI - ang, 0);
+          headGroup.add(backSweep);
+        });
         [-0.55, -0.28, 0, 0.28, 0.55].forEach((ang) => {
-          const nape = new THREE.Mesh(hGeos.shortSideburn, hairMat);
+          const nape = new THREE.Mesh(hGeos.maleNapeFeather, hairMat);
           nape.rotation.order = 'YXZ';
-          nape.position.set(Math.sin(ang) * 0.256, 0.02, -Math.cos(ang) * 0.262);
-          nape.rotation.set(-0.08, Math.PI - ang, 0);
+          nape.position.set(Math.sin(ang) * 0.266, 0.030, -Math.cos(ang) * 0.272);
+          nape.rotation.set(-0.06, Math.PI - ang, 0);
           headGroup.add(nape);
         });
-        [-0.205, 0.205].forEach((bx) => {
-          const bun = new THREE.Mesh(new THREE.SphereGeometry(0.108, 18, 14), hairMat);
-          bun.scale.set(1.06, 0.98, 1.06);
-          bun.position.set(bx, 0.248, -0.12);
-          bun.rotation.z = bx * 0.75;
-          headGroup.add(bun);
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.019, 8, 16), accentMat);
-          ring.position.set(bx * 0.86, 0.212, -0.105);
-          ring.rotation.set(0.45, bx > 0 ? 0.5 : -0.5, 0);
-          headGroup.add(ring);
+        [-0.208, 0.208].forEach((bx) => {
+          const bunGroup = new THREE.Group();
+          bunGroup.position.set(bx, 0.246, -0.125);
+          bunGroup.rotation.set(0.42, bx > 0 ? 0.46 : -0.46, 0);
+
+          const bunCore = new THREE.Mesh(new THREE.SphereGeometry(0.104, 18, 14), hairMat);
+          bunCore.scale.set(1.08, 1.04, 0.95);
+          bunCore.position.z = -0.022;
+          bunGroup.add(bunCore);
+
+          for (let p = 0; p < 5; p += 1) {
+            const pa = (p / 5) * Math.PI * 2;
+            const twist = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), hairMat);
+            twist.scale.set(1.25, 0.82, 0.85);
+            twist.position.set(Math.cos(pa) * 0.052, Math.sin(pa) * 0.052, -0.028);
+            twist.rotation.z = pa + 0.5;
+            bunGroup.add(twist);
+          }
+
+          const scrunchie = buildPlushScrunchie(0.078, 0.020, accentMat);
+          scrunchie.position.z = 0.018;
+          bunGroup.add(scrunchie);
+          headGroup.add(bunGroup);
         });
       } else if (preset.hairStyle === 'bun') {
+        // 韓系立體花苞盤髮＋後腦柔順髮流＋蓬鬆大腸髮圈
+        [-0.88, -0.58, -0.29, 0, 0.29, 0.58, 0.88].forEach((ang) => {
+          const backSweep = new THREE.Mesh(hGeos.shortLayer, hairMat);
+          backSweep.rotation.order = 'YXZ';
+          backSweep.scale.set(0.95, 0.86, 0.92);
+          backSweep.position.set(Math.sin(ang) * 0.286, 0.138, -Math.cos(ang) * 0.286);
+          backSweep.rotation.set(-0.08, Math.PI - ang, 0);
+          headGroup.add(backSweep);
+        });
         [-0.60, -0.30, 0, 0.30, 0.60].forEach((ang) => {
-          const nape = new THREE.Mesh(hGeos.shortSideburn, hairMat);
+          const nape = new THREE.Mesh(hGeos.maleNapeFeather, hairMat);
           nape.rotation.order = 'YXZ';
-          nape.position.set(Math.sin(ang) * 0.256, 0.02, -Math.cos(ang) * 0.262);
-          nape.rotation.set(-0.08, Math.PI - ang, 0);
+          nape.position.set(Math.sin(ang) * 0.266, 0.030, -Math.cos(ang) * 0.272);
+          nape.rotation.set(-0.06, Math.PI - ang, 0);
           headGroup.add(nape);
         });
         if (wearsBeret) {
-          // 戴貝雷帽時改為法式優雅低盤髮髻（位於帽圈正下方後頸處 y = 0.048，絕不頂穿貝雷帽！）
+          // 戴貝雷帽女生專屬：法式柔順低花苞髮髻＋精緻髮圈，緊貼帽緣下方優雅不禿頭！
+          const lowBunGroup = new THREE.Group();
+          lowBunGroup.position.set(0, 0.068, -0.286);
+          lowBunGroup.rotation.x = 0.16;
+
           const lowBun = new THREE.Mesh(new THREE.SphereGeometry(0.106, 18, 14), hairMat);
-          lowBun.scale.set(1.10, 0.92, 1.02);
-          lowBun.position.set(-0.02, 0.048, -0.285);
-          headGroup.add(lowBun);
-          const lowTie = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.017, 8, 16), accentMat);
-          lowTie.position.set(-0.02, 0.056, -0.246);
-          lowTie.rotation.x = 0.18;
-          headGroup.add(lowTie);
+          lowBun.scale.set(1.14, 0.94, 0.98);
+          lowBun.position.z = -0.022;
+          lowBunGroup.add(lowBun);
+
+          const lowScrunchie = buildPlushScrunchie(0.080, 0.019, accentMat);
+          lowScrunchie.position.z = 0.018;
+          lowBunGroup.add(lowScrunchie);
+          headGroup.add(lowBunGroup);
         } else {
-          const bun = new THREE.Mesh(new THREE.SphereGeometry(0.128, 20, 16), hairMat);
-          bun.scale.set(1.06, 0.96, 1.04);
-          bun.position.set(0, 0.242, -0.212);
-          headGroup.add(bun);
-          const hairTie = new THREE.Mesh(new THREE.TorusGeometry(0.090, 0.020, 8, 16), accentMat);
-          hairTie.position.set(0, 0.194, -0.188);
-          hairTie.rotation.x = 0.72;
-          headGroup.add(hairTie);
+          const bunGroup = new THREE.Group();
+          bunGroup.position.set(0, 0.236, -0.218);
+          bunGroup.rotation.x = 0.68;
+
+          const bun = new THREE.Mesh(new THREE.SphereGeometry(0.122, 20, 16), hairMat);
+          bun.scale.set(1.08, 1.06, 0.96);
+          bun.position.z = -0.028;
+          bunGroup.add(bun);
+
+          for (let p = 0; p < 6; p += 1) {
+            const pa = (p / 6) * Math.PI * 2;
+            const petal = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), hairMat);
+            petal.scale.set(1.28, 0.82, 0.85);
+            petal.position.set(Math.cos(pa) * 0.062, Math.sin(pa) * 0.062, -0.034);
+            petal.rotation.z = pa + 0.45;
+            bunGroup.add(petal);
+          }
+
+          const scrunchie = buildPlushScrunchie(0.092, 0.022, accentMat);
+          scrunchie.position.z = 0.020;
+          bunGroup.add(scrunchie);
+          headGroup.add(bunGroup);
         }
       } else if (preset.hairStyle === 'ponytail') {
+        // 俏麗蓬鬆高馬尾＋立體花瓣大腸髮圈＋多束躍動髮尾
+        [-0.88, -0.58, -0.29, 0, 0.29, 0.58, 0.88].forEach((ang) => {
+          const backSweep = new THREE.Mesh(hGeos.shortLayer, hairMat);
+          backSweep.rotation.order = 'YXZ';
+          backSweep.scale.set(0.95, 0.86, 0.92);
+          backSweep.position.set(Math.sin(ang) * 0.286, 0.142, -Math.cos(ang) * 0.286);
+          backSweep.rotation.set(-0.08, Math.PI - ang, 0);
+          headGroup.add(backSweep);
+        });
         [-0.62, -0.32, 0, 0.32, 0.62].forEach((ang) => {
-          const nape = new THREE.Mesh(hGeos.shortSideburn, hairMat);
+          const nape = new THREE.Mesh(hGeos.maleNapeFeather, hairMat);
           nape.rotation.order = 'YXZ';
-          nape.position.set(Math.sin(ang) * 0.256, 0.02, -Math.cos(ang) * 0.262);
-          nape.rotation.set(-0.08, Math.PI - ang, 0);
+          nape.position.set(Math.sin(ang) * 0.266, 0.030, -Math.cos(ang) * 0.272);
+          nape.rotation.set(-0.06, Math.PI - ang, 0);
           headGroup.add(nape);
         });
-        const ribbon = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.021, 8, 16), accentMat);
-        ribbon.position.set(0, 0.208, -0.236);
-        ribbon.rotation.x = 0.68;
-        headGroup.add(ribbon);
+
+        const scrunchie = buildPlushScrunchie(0.064, 0.022, accentMat);
+        scrunchie.position.set(0, 0.214, -0.244);
+        scrunchie.rotation.x = 0.66;
+        headGroup.add(scrunchie);
 
         const tailMain = new THREE.Mesh(hGeos.ponytailMain, hairMat);
         tailMain.rotation.order = 'YXZ';
-        tailMain.position.set(0, 0.212, -0.250);
-        tailMain.rotation.set(-0.50, Math.PI, 0);
+        tailMain.position.set(0, 0.222, -0.262);
+        tailMain.rotation.set(-0.52, Math.PI, 0);
         headGroup.add(tailMain);
 
         [-1, 1].forEach((s) => {
           const plume = new THREE.Mesh(hGeos.ponytailPlume, hairMat);
           plume.rotation.order = 'YXZ';
-          plume.position.set(s * 0.030, 0.202, -0.248);
-          plume.rotation.set(-0.44, Math.PI - s * 0.22, s * -0.12);
+          plume.position.set(s * 0.034, 0.210, -0.258);
+          plume.rotation.set(-0.44, Math.PI - s * 0.26, s * -0.14);
           headGroup.add(plume);
         });
       } else if (preset.hairStyle === 'fluffy') {
-        const waveRing = [-0.96, -0.70, -0.44, -0.18, 0.18, 0.44, 0.70, 0.96];
+        const waveRing = [-1.02, -0.76, -0.50, -0.24, 0, 0.24, 0.50, 0.76, 1.02];
         waveRing.forEach((ang, idx) => {
           const wLock = new THREE.Mesh(hGeos.waveLock, hairMat);
           wLock.rotation.order = 'YXZ';
-          wLock.position.set(Math.sin(ang) * 0.268, 0.140 + (idx % 2) * 0.014, -Math.cos(ang) * 0.268);
-          wLock.rotation.set(-0.12, Math.PI - ang, (idx % 2 === 0 ? 1 : -1) * 0.07);
+          wLock.position.set(Math.sin(ang) * 0.292, 0.168 + (idx % 2) * 0.014, -Math.cos(ang) * 0.292);
+          wLock.rotation.set(-0.14, Math.PI - ang, (idx % 2 === 0 ? 1 : -1) * 0.07);
           headGroup.add(wLock);
         });
-        if (!wearsArchBand) {
-          [-0.44, 0, 0.44].forEach((ang, idx) => {
+        [-0.64, -0.32, 0, 0.32, 0.64].forEach((ang) => {
+          const lowerWave = new THREE.Mesh(hGeos.maleNapeFeather, hairMat);
+          lowerWave.rotation.order = 'YXZ';
+          lowerWave.position.set(Math.sin(ang) * 0.272, 0.042, -Math.cos(ang) * 0.276);
+          lowerWave.rotation.set(-0.08, Math.PI - ang, 0);
+          headGroup.add(lowerWave);
+        });
+        if (!wearsHeadphones) {
+          [-0.46, 0, 0.46].forEach((ang, idx) => {
             const topWave = new THREE.Mesh(hGeos.waveLock, hairMat);
             topWave.rotation.order = 'YXZ';
-            topWave.scale.set(0.92, 0.84, 0.9);
-            topWave.position.set(Math.sin(ang) * 0.18, 0.242, -Math.cos(ang) * 0.19);
-            topWave.rotation.set(-0.30, Math.PI - ang, (idx - 1) * 0.10);
+            topWave.scale.set(0.94, 0.86, 0.92);
+            topWave.position.set(Math.sin(ang) * 0.19, 0.256, -Math.cos(ang) * 0.20);
+            topWave.rotation.set(-0.32, Math.PI - ang, (idx - 1) * 0.10);
             headGroup.add(topWave);
           });
         }
       } else {
-        [-0.88, -0.62, -0.34, 0, 0.34, 0.62, 0.88].forEach((ang) => {
-          const upperLayer = new THREE.Mesh(hGeos.shortLayer, hairMat);
-          upperLayer.rotation.order = 'YXZ';
-          upperLayer.position.set(Math.sin(ang) * 0.266, 0.134, -Math.cos(ang) * 0.266);
-          upperLayer.rotation.set(-0.09, Math.PI - ang, 0);
-          headGroup.add(upperLayer);
-        });
-        [-0.54, -0.27, 0, 0.27, 0.54].forEach((ang) => {
-          const napeTap = new THREE.Mesh(hGeos.shortSideburn, hairMat);
-          napeTap.rotation.order = 'YXZ';
-          napeTap.position.set(Math.sin(ang) * 0.254, 0.024, -Math.cos(ang) * 0.260);
-          napeTap.rotation.set(-0.08, Math.PI - ang, 0);
-          headGroup.add(napeTap);
-        });
+        // 男生短髮（short）與油頭七三分（parted）：皆套用立體飽滿三段漸層男頭後腦勺！
+        addSculptedMaleBackHair(true);
       }
     }
 
-    // ==================== 頭部配件（精準外擴貼合，零穿邦零閃爍！） ====================
+    // ==================== 頭部配件（精準貼合頭型、美型立體零破圖！） ====================
     if (preset.accessory === 'glasses' || preset.accessory === 'roundGlasses') {
       const gMat = getToonLitMat(preset.accessory === 'roundGlasses' ? 0x7A4F30 : 0x333942, 0.12);
       [-0.082, 0.082].forEach((gx) => {
@@ -1091,33 +1312,61 @@ export class AvatarController {
       bridge.position.set(0, 0.015, 0.277);
       headGroup.add(bridge);
     } else if (preset.accessory === 'beret') {
-      // 法式立體羊毛貝雷帽：加厚帽冠完整包覆頭頂（0% 露髮破圖）＋貼合深棕帽圈＋精緻帽蒂
-      const band = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.280, 0.286, 0.036, 26),
-        getToonLitMat(0x2B2120, 0.10)
+      // 法式柔軟貼頭羊毛貝雷帽：微傾服貼包覆秀髮（0% 露頭皮禿塊、0% 穿頂！）
+      const beretGroup = new THREE.Group();
+      beretGroup.position.set(0.012, 0.208, -0.012);
+      beretGroup.rotation.set(-0.06, 0, -0.075);
+
+      const bandHex = new THREE.Color(preset.hatColor || preset.accent).multiplyScalar(0.76).getHex();
+      const snugBand = new THREE.Mesh(
+        new THREE.TorusGeometry(0.282, 0.022, 10, 28),
+        getToonLitMat(bandHex, 0.10)
       );
-      band.position.set(0.008, 0.206, -0.008);
-      band.rotation.z = -0.06;
-      headGroup.add(band);
+      snugBand.rotation.x = Math.PI / 2;
+      snugBand.scale.set(1.04, 1.03, 1.0);
+      snugBand.position.y = -0.042;
+      beretGroup.add(snugBand);
 
-      const beret = new THREE.Mesh(new THREE.SphereGeometry(0.290, 26, 18), hatMat);
-      beret.scale.set(1.18, 0.52, 1.15);
-      beret.position.set(0.036, 0.284, -0.012);
-      beret.rotation.z = -0.14;
-      headGroup.add(beret);
+      const beretCrown = new THREE.Mesh(new THREE.SphereGeometry(0.302, 28, 20), hatMat);
+      beretCrown.scale.set(1.12, 0.48, 1.11);
+      beretCrown.position.set(0.010, 0.022, 0);
+      beretGroup.add(beretCrown);
 
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.048, 8), accentMat);
-      stem.position.set(0.058, 0.430, -0.012);
-      stem.rotation.z = -0.14;
-      headGroup.add(stem);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.042, 8), accentMat);
+      stem.position.set(0.014, 0.168, 0);
+      beretGroup.add(stem);
+
+      headGroup.add(beretGroup);
     } else if (preset.accessory === 'headband') {
-      // 俏麗寬版彩色髮箍（外徑 0.305 精準浮貼於秀髮外層，絕不埋入頭髮！）
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.305, 0.022, 10, 24, Math.PI * 0.92), hatMat);
-      band.position.set(0, 0.038, 0.012);
-      band.rotation.set(-0.14, 0, Math.PI * 0.04);
-      headGroup.add(band);
+      // 法式寬版扭結布藝髮箍（服貼立體絲絨箍身＋頂部俏麗立體蝴蝶扭結！）
+      const hbGroup = new THREE.Group();
+      hbGroup.position.set(0, 0.032, 0.014);
+      hbGroup.rotation.set(-0.12, 0, 0);
+
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.304, 0.024, 10, 28, Math.PI * 0.94), hatMat);
+      band.rotation.z = Math.PI * 0.03;
+      band.scale.set(1.0, 1.0, 1.48);
+      hbGroup.add(band);
+
+      const knotGroup = new THREE.Group();
+      knotGroup.position.set(0.056, 0.318, 0.004);
+      knotGroup.rotation.z = -0.18;
+
+      const topKnot = new THREE.Mesh(new THREE.SphereGeometry(0.030, 10, 10), hatMat);
+      topKnot.scale.set(1.12, 0.92, 1.18);
+      knotGroup.add(topKnot);
+
+      [-1, 1].forEach((s) => {
+        const fold = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), hatMat);
+        fold.scale.set(1.38, 0.84, 1.05);
+        fold.position.set(s * 0.042, 0.004, 0);
+        fold.rotation.z = s * -0.24;
+        knotGroup.add(fold);
+      });
+      hbGroup.add(knotGroup);
+
+      headGroup.add(hbGroup);
     } else if (preset.accessory === 'hairBow') {
-      // 女生造型立體雙耳緞帶蝴蝶結（外移貼合髮表法線，零穿插！）
       const bowGroup = new THREE.Group();
       bowGroup.position.set(-0.236, 0.214, 0.142);
       bowGroup.rotation.set(0.18, -0.58, 0.28);
@@ -1203,6 +1452,7 @@ export class AvatarController {
     moving = false,
     seated = false,
     seatY = 0.46,
+    atTable = true,
     hasCoffee = false,
     hasSnack = false,
     washing = false,
@@ -1234,23 +1484,32 @@ export class AvatarController {
 
     if (seated) {
       targetBodyY = seatY - 0.39;
-      targetBodyZ = isTypingNow ? 0.16 : 0.08;
       lHipX = -Math.PI * 0.47;
       rHipX = -Math.PI * 0.47;
       lKneeX = Math.PI * 0.47;
       rKneeX = Math.PI * 0.47;
 
       if (isTypingNow) {
-        // 雙臂自然前伸內聚 (+0.28 / -0.28)，雙手手掌精準落於桌面機械鍵盤鍵帽上敲擊！
-        const tFast = this.animTime * 20;
-        lArmX = -1.24 + Math.sin(tFast) * 0.085;
-        rArmX = -1.24 + Math.cos(tFast + 0.7) * 0.085;
-        lArmZ = 0.28;
-        rArmZ = -0.28;
-        headPitch = 0.12 + Math.sin(this.animTime * 7) * 0.028;
+        // 抬高雙手打字角度 (-1.40 rad，手高 y ≈ 0.848 > 桌面 0.795)，精準敲在鍵盤上方、100% 絕不穿過桌面！
+        targetBodyZ = 0.12;
+        const tFast = this.animTime * 19;
+        lArmX = -1.40 + Math.sin(tFast) * 0.048;
+        rArmX = -1.40 + Math.cos(tFast + 0.7) * 0.048;
+        lArmZ = 0.26;
+        rArmZ = -0.26;
+        headPitch = 0.10 + Math.sin(this.animTime * 6.5) * 0.022;
+      } else if (atTable) {
+        // 坐於會議桌／辦公桌未打字時，雙手自然輕放於桌面邊緣上方 (y ≈ 0.842)，絕不向下垂穿過桌面！
+        targetBodyZ = 0.08;
+        lArmX = -1.36 + Math.sin(this.animTime * 2.4) * 0.016;
+        rArmX = -1.36 + Math.cos(this.animTime * 2.4) * 0.016;
+        lArmZ = 0.22;
+        rArmZ = -0.22;
       } else {
-        lArmX = -0.52 + Math.sin(this.animTime * 3.5) * 0.03;
-        rArmX = -0.52 + Math.cos(this.animTime * 3.5) * 0.03;
+        // 坐於毛布沙發區（前方無高桌）時，雙手自然放鬆置於腿上
+        targetBodyZ = 0.06;
+        lArmX = -0.46 + Math.sin(this.animTime * 3.0) * 0.02;
+        rArmX = -0.46 + Math.cos(this.animTime * 3.0) * 0.02;
         lArmZ = 0.10;
         rArmZ = -0.10;
       }
@@ -1268,11 +1527,11 @@ export class AvatarController {
     }
 
     if (hasCoffee && !watering) {
-      rArmX = -0.92;
+      rArmX = (seated && atTable) ? -1.44 : -0.92;
       rArmZ = -0.08;
     }
     if (hasSnack) {
-      lArmX = -0.92;
+      lArmX = (seated && atTable) ? -1.44 : -0.92;
       lArmZ = 0.08;
     }
     if (washing) {
@@ -1315,10 +1574,11 @@ export class AvatarController {
           rArmZ = -0.28 + Math.sin(t) * 0.30;
         }
       } else if (this.activeEmote === 'clap') {
-        lArmX = -1.1;
+        const clapPitch = (seated && atTable) ? -1.52 : -1.1;
+        lArmX = clapPitch;
         lArmZ = 0.36 - Math.abs(Math.sin(t * 1.2)) * 0.24;
         if (!hasCoffee) {
-          rArmX = -1.1;
+          rArmX = clapPitch;
           rArmZ = -0.36 + Math.abs(Math.sin(t * 1.2)) * 0.24;
         }
       } else if (this.activeEmote === 'like') {
@@ -1328,6 +1588,14 @@ export class AvatarController {
       } else if (this.activeEmote === 'nudge') {
         if (!seated) targetBodyY += Math.abs(Math.sin(t * 0.9)) * 0.12;
       }
+    }
+
+    // 關鍵防穿桌硬體鎖：只要坐於會議桌／辦公桌前，雙臂抬角一律 <= -1.36 rad（手底 y >= 0.823 > 桌面 0.795），且入座瞬間立即抬手不掃過桌緣！
+    if (seated && atTable) {
+      lArmX = Math.min(lArmX, -1.36);
+      rArmX = Math.min(rArmX, -1.36);
+      if (leftArm.rotation.x > -1.30) leftArm.rotation.x = -1.34;
+      if (rightArm.rotation.x > -1.30) rightArm.rotation.x = -1.34;
     }
 
     const lerpAmt = Math.min(1, dt * 16);

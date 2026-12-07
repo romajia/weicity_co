@@ -50,26 +50,37 @@ export class InteractionManager {
       opacity: 0.85,
       side: THREE.DoubleSide,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -4,
     });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.28, 20), ringMat);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.28, 24), ringMat);
     ring.rotation.x = -Math.PI / 2;
     group.add(ring);
 
     const dot = new THREE.Mesh(
-      new THREE.CircleGeometry(0.08, 12),
-      new THREE.MeshBasicMaterial({ color: 0x9B7453, transparent: true, opacity: 0.9, depthWrite: false })
+      new THREE.CircleGeometry(0.08, 16),
+      new THREE.MeshBasicMaterial({
+        color: 0x9B7453,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -4,
+      })
     );
     dot.rotation.x = -Math.PI / 2;
     group.add(dot);
 
-    group.position.y = 0.025;
+    group.position.y = 0.033;
     group.visible = false;
     group.userData.ringMat = ringMat;
     return group;
   }
 
   showDestinationMarker(x, z) {
-    this.markerRing.position.set(x, 0.025, z);
+    this.markerRing.position.set(x, 0.033, z);
     this.markerRing.visible = true;
     this.markerTime = 1.1;
   }

@@ -405,12 +405,12 @@ export class OfficeBuilder {
     this.scene.add(floor);
     this.floorMesh = floor;
 
-    // 溫潤燕麥底座台階＋大門入口石材踏階
+    // 溫潤燕麥底座台階＋大門入口石材踏階（頂面預留 2.5cm 深度緩衝，徹底杜絕與地板邊緣深度閃爍！）
     const slab = new THREE.Mesh(
       new THREE.BoxGeometry(width + 1.0, 0.45, depth + 1.0),
       new THREE.MeshLambertMaterial({ color: 0xCFC0A9 })
     );
-    slab.position.set(0, -0.23, 0);
+    slab.position.set(0, -0.25, 0);
     slab.receiveShadow = true;
     this.scene.add(slab);
 
@@ -548,10 +548,16 @@ export class OfficeBuilder {
       westGroup.add(frame);
       const art = new THREE.Mesh(
         new THREE.PlaneGeometry(0.94, 1.18),
-        new THREE.MeshStandardMaterial({ map: createArtTexture(i), roughness: 0.6 })
+        new THREE.MeshStandardMaterial({
+          map: createArtTexture(i),
+          roughness: 0.6,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -2,
+        })
       );
       art.rotation.y = Math.PI / 2;
-      art.position.set(-halfW + 0.09, 2.45, zPos);
+      art.position.set(-halfW + 0.092, 2.45, zPos);
       westGroup.add(art);
 
       const picLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.52, 8), brassMat);
@@ -706,17 +712,29 @@ export class OfficeBuilder {
 
     const entryTex = new THREE.CanvasTexture(entryCanvas);
     entryTex.colorSpace = THREE.SRGBColorSpace;
+    entryTex.anisotropy = 4;
     this.entranceSignMat = new THREE.MeshStandardMaterial({
       map: entryTex,
       emissiveMap: entryTex,
       emissive: new THREE.Color(0xFFF6E0),
       emissiveIntensity: 0.18,
       roughness: 0.4,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
     });
-    const entrySign = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.56, 0.14), this.entranceSignMat);
-    entrySign.position.set(doorCenterX, doorH + 0.5, wallZ);
-    entrySign.userData.skipOcclusion = false;
-    southGroup.add(entrySign);
+    const entrySignFrame = new THREE.Mesh(new THREE.BoxGeometry(2.90, 0.60, 0.14), frameMat);
+    entrySignFrame.position.set(doorCenterX, doorH + 0.5, wallZ);
+    southGroup.add(entrySignFrame);
+
+    const entrySignFront = new THREE.Mesh(new THREE.PlaneGeometry(2.80, 0.50), this.entranceSignMat);
+    entrySignFront.position.set(doorCenterX, doorH + 0.5, wallZ + 0.078);
+    southGroup.add(entrySignFront);
+
+    const entrySignBack = new THREE.Mesh(new THREE.PlaneGeometry(2.80, 0.50), this.entranceSignMat);
+    entrySignBack.rotation.y = Math.PI;
+    entrySignBack.position.set(doorCenterX, doorH + 0.5, wallZ - 0.078);
+    southGroup.add(entrySignBack);
 
     this.scene.add(southGroup);
     this._registerOccludable(southGroup, 'wall-south');
@@ -732,25 +750,33 @@ export class OfficeBuilder {
     g.add(rim);
 
     const face = new THREE.Mesh(
-      new THREE.CircleGeometry(0.31, 28),
-      new THREE.MeshStandardMaterial({ color: 0xFFFDF8, roughness: 0.4 })
+      new THREE.CircleGeometry(0.31, 32),
+      new THREE.MeshStandardMaterial({
+        color: 0xFFFDF8,
+        roughness: 0.4,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -2,
+      })
     );
-    face.position.z = 0.032;
+    face.position.z = 0.036;
     g.add(face);
 
-    // 12 刻度點
+    // 12 顆立體胡桃木刻度條（徹底消除平面貼合閃爍！）
     const tickMat = new THREE.MeshBasicMaterial({ color: 0x7D5C40 });
     for (let i = 0; i < 12; i += 1) {
       const a = (i / 12) * Math.PI * 2;
-      const tick = new THREE.Mesh(new THREE.CircleGeometry(i % 3 === 0 ? 0.018 : 0.01, 8), tickMat);
-      tick.position.set(Math.sin(a) * 0.25, Math.cos(a) * 0.25, 0.035);
+      const isMajor = i % 3 === 0;
+      const tick = new THREE.Mesh(new THREE.BoxGeometry(isMajor ? 0.020 : 0.012, isMajor ? 0.044 : 0.026, 0.008), tickMat);
+      tick.position.set(Math.sin(a) * 0.245, Math.cos(a) * 0.245, 0.043);
+      tick.rotation.z = -a;
       g.add(tick);
     }
 
     const hourPivot = new THREE.Group();
     hourPivot.userData.skipBatch = true;
     hourPivot.userData.keepDynamicMatrix = true;
-    hourPivot.position.z = 0.038;
+    hourPivot.position.z = 0.050;
     const hourHand = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.15, 0.008), new THREE.MeshBasicMaterial({ color: 0x3D332B }));
     hourHand.position.y = 0.065;
     hourPivot.add(hourHand);
@@ -759,11 +785,16 @@ export class OfficeBuilder {
     const minPivot = new THREE.Group();
     minPivot.userData.skipBatch = true;
     minPivot.userData.keepDynamicMatrix = true;
-    minPivot.position.z = 0.042;
+    minPivot.position.z = 0.058;
     const minHand = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.22, 0.008), new THREE.MeshBasicMaterial({ color: 0x6E927B }));
     minHand.position.y = 0.095;
     minPivot.add(minHand);
     g.add(minPivot);
+
+    const centerPin = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.014, 12), new THREE.MeshBasicMaterial({ color: 0xB8936E }));
+    centerPin.rotation.x = Math.PI / 2;
+    centerPin.position.z = 0.064;
+    g.add(centerPin);
 
     this.clockHands = { hourPivot, minPivot };
     this._updateWallClock();
@@ -793,20 +824,23 @@ export class OfficeBuilder {
     const frostedStripeMat = new THREE.MeshStandardMaterial({
       color: 0xFAF6EE,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.44,
       roughness: 0.6,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
     });
 
     const westGlassGroup = new THREE.Group();
     const westLen = 6.8;
     const westCenterZ = -5.6;
 
-    const wGlass = new THREE.Mesh(new THREE.BoxGeometry(0.06, h - 0.16, westLen), glassMat);
+    const wGlass = new THREE.Mesh(new THREE.BoxGeometry(0.056, h - 0.18, westLen - 0.08), glassMat);
     wGlass.position.set(2.6, h / 2, westCenterZ);
     westGlassGroup.add(wGlass);
 
-    const wStripe = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.32, westLen - 0.1), frostedStripeMat);
+    const wStripe = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.32, westLen - 0.12), frostedStripeMat);
     wStripe.position.set(2.6, 1.15, westCenterZ);
     westGlassGroup.add(wStripe);
 
@@ -839,12 +873,27 @@ export class OfficeBuilder {
     sctx.fillText('玻璃會議室・MEETING ROOM', 256, 61);
     const signTex = new THREE.CanvasTexture(signCanvas);
     signTex.colorSpace = THREE.SRGBColorSpace;
-    const signMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 0.42, 2.2),
-      new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.5 })
-    );
-    signMesh.position.set(2.58, h + 0.22, -0.9);
-    westGlassGroup.add(signMesh);
+    signTex.anisotropy = 4;
+    const signFaceMat = new THREE.MeshStandardMaterial({
+      map: signTex,
+      roughness: 0.45,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
+    });
+    const signBox = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.44, 2.24), frameMat);
+    signBox.position.set(2.6, h + 0.22, -0.9);
+    westGlassGroup.add(signBox);
+
+    const signFront = new THREE.Mesh(new THREE.PlaneGeometry(2.16, 0.38), signFaceMat);
+    signFront.rotation.y = -Math.PI / 2;
+    signFront.position.set(2.552, h + 0.22, -0.9);
+    westGlassGroup.add(signFront);
+
+    const signBack = new THREE.Mesh(new THREE.PlaneGeometry(2.16, 0.38), signFaceMat);
+    signBack.rotation.y = Math.PI / 2;
+    signBack.position.set(2.648, h + 0.22, -0.9);
+    westGlassGroup.add(signBack);
 
     this.scene.add(westGlassGroup);
     this._registerOccludable(westGlassGroup, 'glass-meeting-west');
@@ -853,11 +902,11 @@ export class OfficeBuilder {
     const southLen = 10.4;
     const southCenterX = 7.8;
 
-    const sGlass = new THREE.Mesh(new THREE.BoxGeometry(southLen, h - 0.16, 0.06), glassMat);
+    const sGlass = new THREE.Mesh(new THREE.BoxGeometry(southLen - 0.08, h - 0.18, 0.056), glassMat);
     sGlass.position.set(southCenterX, h / 2, 0.4);
     southGlassGroup.add(sGlass);
 
-    const sStripe = new THREE.Mesh(new THREE.BoxGeometry(southLen - 0.1, 0.32, 0.07), frostedStripeMat);
+    const sStripe = new THREE.Mesh(new THREE.BoxGeometry(southLen - 0.12, 0.32, 0.082), frostedStripeMat);
     sStripe.position.set(southCenterX, 1.15, 0.4);
     southGlassGroup.add(sStripe);
 
@@ -891,7 +940,7 @@ export class OfficeBuilder {
       })
     );
     welcomeRug.rotation.x = -Math.PI / 2;
-    welcomeRug.position.set(-7.4, 0.018, 6.8);
+    welcomeRug.position.set(-7.4, 0.014, 6.8);
     welcomeRug.receiveShadow = true;
     welcomeRug.userData.isWalkableFloor = true;
     welcomeRug.matrixAutoUpdate = false;
@@ -909,7 +958,7 @@ export class OfficeBuilder {
       })
     );
     loungeRug.rotation.x = -Math.PI / 2;
-    loungeRug.position.set(6.2, 0.018, 5.1);
+    loungeRug.position.set(6.2, 0.014, 5.1);
     loungeRug.receiveShadow = true;
     loungeRug.userData.isWalkableFloor = true;
     loungeRug.matrixAutoUpdate = false;
@@ -927,7 +976,7 @@ export class OfficeBuilder {
       })
     );
     runnerRug.rotation.x = -Math.PI / 2;
-    runnerRug.position.set(-6.0, 0.018, -2.6);
+    runnerRug.position.set(-6.0, 0.014, -2.6);
     runnerRug.receiveShadow = true;
     runnerRug.userData.isWalkableFloor = true;
     runnerRug.matrixAutoUpdate = false;
@@ -957,7 +1006,7 @@ export class OfficeBuilder {
     [-6.2, 6.8].forEach((wx) => {
       const sunPatch = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 2.8), this.daySunPoolMat);
       sunPatch.rotation.x = -Math.PI / 2;
-      sunPatch.position.set(wx, 0.016, -7.4);
+      sunPatch.position.set(wx, 0.019, -7.4);
       sunPatch.userData.skipBatch = true;
       this.scene.add(sunPatch);
     });
@@ -1022,7 +1071,7 @@ export class OfficeBuilder {
     poolSpecs.forEach(({ x, z, w, d }) => {
       const pool = new THREE.Mesh(new THREE.PlaneGeometry(w, d), this.ceilingPoolMat);
       pool.rotation.x = -Math.PI / 2;
-      pool.position.set(x, 0.017, z);
+      pool.position.set(x, 0.021, z);
       pool.userData.skipBatch = true;
       this.scene.add(pool);
     });
@@ -1031,30 +1080,58 @@ export class OfficeBuilder {
   _buildWestBookshelf(x, z) {
     const group = new THREE.Group();
     const woodMat = new THREE.MeshLambertMaterial({ color: 0xCCA882 });
+    const darkWoodMat = new THREE.MeshLambertMaterial({ color: 0x9C7855 });
     const creamMat = new THREE.MeshLambertMaterial({ color: 0xEFE6D6 });
+    const recessMat = new THREE.MeshLambertMaterial({ color: 0xDCD0BC });
 
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.74, 1.24, 3.3), creamMat);
-    body.position.set(0, 0.62, 0);
+    // 北歐木腳底座＋雙層開放式展示格文創矮書櫃
+    [-1.42, 0, 1.42].forEach((lz) => {
+      [-0.26, 0.26].forEach((lx) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.020, 0.12, 8), darkWoodMat);
+        leg.position.set(lx, 0.06, lz);
+        group.add(leg);
+      });
+    });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.74, 1.12, 3.3), creamMat);
+    body.position.set(0, 0.68, 0);
     body.castShadow = true;
     body.receiveShadow = true;
     group.add(body);
 
-    const topBoard = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.08, 3.4), woodMat);
-    topBoard.position.set(0, 1.28, 0);
+    // 正面內凹雙層展示格與原木層板
+    const recess = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.86, 2.98), recessMat);
+    recess.position.set(0.36, 0.68, 0);
+    group.add(recess);
+
+    const midShelf = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 3.02), woodMat);
+    midShelf.position.set(0.35, 0.68, 0);
+    group.add(midShelf);
+
+    const topBoard = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.07, 3.42), woodMat);
+    topBoard.position.set(0, 1.275, 0);
     group.add(topBoard);
 
     const bookColors = [0x6E927B, 0xD48C62, 0x6B88A6, 0xDEB068, 0xCC6F6F];
     const bookMats = bookColors.map((c) => new THREE.MeshLambertMaterial({ color: c }));
     for (let i = 0; i < 9; i += 1) {
       const h = 0.24 + (i % 3) * 0.05;
-      const book = new THREE.Mesh(new THREE.BoxGeometry(0.22, h, 0.08), bookMats[i % bookMats.length]);
-      book.position.set(0.05, 1.32 + h / 2, -1.25 + i * 0.16 + (i > 4 ? 0.55 : 0));
+      const book = new THREE.Mesh(new THREE.BoxGeometry(0.22, h, 0.075), bookMats[i % bookMats.length]);
+      book.position.set(0.05, 1.31 + h / 2, -1.25 + i * 0.16 + (i > 4 ? 0.55 : 0));
       group.add(book);
     }
 
-    const diffuser = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.22, 10), creamMat);
-    diffuser.position.set(0.02, 1.43, 1.15);
+    // 精緻陶瓷擴香瓶＋擴香竹枝
+    const diffuser = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.088, 0.20, 12), creamMat);
+    diffuser.position.set(0.02, 1.41, 1.15);
     group.add(diffuser);
+    [-0.08, 0, 0.09].forEach((tilt, rIdx) => {
+      const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.24, 5), darkWoodMat);
+      reed.position.set(0.02, 1.56, 1.15 + (rIdx - 1) * 0.015);
+      reed.rotation.z = tilt;
+      reed.rotation.x = (rIdx - 1) * 0.12;
+      group.add(reed);
+    });
 
     group.position.set(x, 0, z);
     this.staticDecorGroup.add(group);

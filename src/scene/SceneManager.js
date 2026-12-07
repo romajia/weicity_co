@@ -31,7 +31,7 @@ export class SceneManager {
     this.camera.position.set(0, 12.5, 16.5);
 
     this.renderer = this._createSafeRenderer();
-    const maxDpr = this.isMobile ? 1.25 : 1.15;
+    const maxDpr = this.isMobile ? 1.35 : 1.65;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     this.renderer.setSize(w, h);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -41,7 +41,7 @@ export class SceneManager {
     // 手機端關閉高記憶體開銷的即時 ShadowMap（人物已有柔和接觸影盤），防止行動瀏覽器首幀崩潰破圖！
     this.renderer.shadowMap.enabled = !this.isMobile;
     if (!this.isMobile) {
-      this.renderer.shadowMap.type = THREE.PCFShadowMap;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.renderer.shadowMap.autoUpdate = false;
       this.renderer.shadowMap.needsUpdate = true;
     }
@@ -133,7 +133,7 @@ export class SceneManager {
     this.dirLight.position.set(8, 19, 11);
     this.dirLight.castShadow = !this.isMobile;
     if (!this.isMobile) {
-      this.dirLight.shadow.mapSize.set(1024, 1024);
+      this.dirLight.shadow.mapSize.set(2048, 2048);
       this.dirLight.shadow.camera.near = 2;
       this.dirLight.shadow.camera.far = 48;
       const d = 16.5;
@@ -254,7 +254,7 @@ export class SceneManager {
     this.isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || w < 768;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    const maxDpr = this.isMobile ? 1.25 : 1.15;
+    const maxDpr = this.isMobile ? 1.35 : 1.65;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     this.renderer.setSize(w, h);
     if (this.renderer.shadowMap.enabled) {

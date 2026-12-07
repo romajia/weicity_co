@@ -116,6 +116,7 @@ export class NPCManager {
       patrolIdx: 0,
       loungeEmptySeconds: 0,
       forceDisposeRequested: false,
+      talkFreezeTimer: 0,
     };
 
     this._spawnCoreNPCs();
@@ -207,6 +208,8 @@ export class NPCManager {
             mode: 'work', // work | walk_chat | meeting_sync | sofa_break | walk_break
             stepQueue: [],
             waitTimer: 0,
+            talkTimer: 0,
+            talkFreezeTimer: 0,
             typingPulse: Math.random() * 4,
             bubble: null,
           });
@@ -227,6 +230,76 @@ export class NPCManager {
   }
 
   /**
+   * 玩家點擊 NPC 的瞬間立即呼叫：讓走動／澆花／打字中的 NPC 當場原地停下動作並面向玩家，且鎖定位置絕不倒退走！
+   */
+  freezeNpcOnClick(npcType, seatId = null, visitorPos = null) {
+    if (npcType === 'internNpc') {
+      const st = this.internState;
+      if (!st) return { x: 0, z: 0 };
+      st.moving = false;
+      st.watering = false;
+      st.washing = false;
+      st.talkFreezeTimer = 7.5;
+      if (st.stepQueue[0]?.type === 'walk') {
+        st.stepQueue[0].path = null;
+      }
+
+      let dirX = 0;
+      let dirZ = 1;
+      if (visitorPos) {
+        const dx = visitorPos.x - st.x;
+        const dz = visitorPos.z - st.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.05) {
+          dirX = dx / d;
+          dirZ = dz / d;
+          st.rotY = Math.atan2(dx, dz);
+          this.intern.avatar.root.rotation.y = st.rotY;
+        }
+      }
+      const raw = this.collision.findNearestWalkable(st.x + dirX * 1.08, st.z + dirZ * 1.08);
+      return this._findNonOverlappingStandSpot(raw.x, raw.z, 'npc-intern');
+    }
+
+    const staff = this.staffNpcs.get(seatId);
+    const homeSeat = SEAT_MAP[seatId];
+    if (!staff) return homeSeat?.exitPos || { x: 0, z: 0 };
+
+    staff.moving = false;
+    staff.talkFreezeTimer = 7.5;
+    if (staff.stepQueue[0]?.type === 'walk') {
+      staff.stepQueue[0].path = null;
+    }
+
+    if (staff.seated && staff.activeSeatId && SEAT_MAP[staff.activeSeatId]) {
+      staff.activityTyping = false;
+      staff.talkTimer = 7.5;
+      staff.talkRotY = staff.rotY;
+      const curSeat = SEAT_MAP[staff.activeSeatId];
+      // 玩家站於出口左側 (-0.48m)，NPC 起身站於出口右側 (+0.48m)，雙方相距 ~0.96m 正面相對、0% 擠壓倒退！
+      return this._findNonOverlappingStandSpot(curSeat.exitPos.x - 0.48, curSeat.exitPos.z, staff.uid);
+    }
+
+    let dirX = 0;
+    let dirZ = 1;
+    if (visitorPos) {
+      const dx = visitorPos.x - staff.x;
+      const dz = visitorPos.z - staff.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 0.05) {
+        dirX = dx / d;
+        dirZ = dz / d;
+        staff.rotY = Math.atan2(dx, dz);
+        staff.talkRotY = staff.rotY;
+        staff.talkTimer = 7.5;
+        staff.avatar.root.rotation.y = staff.rotY;
+      }
+    }
+    const raw = this.collision.findNearestWalkable(staff.x + dirX * 1.08, staff.z + dirZ * 1.08);
+    return this._findNonOverlappingStandSpot(raw.x, raw.z, staff.uid);
+  }
+
+  /**
    * BOSS 或玩家點擊某位工位 NPC 聊他的專業領域
    */
   interactWithStaffNpc(seatId, visitorName = 'BOSS', visitorPos = null, isGuest = false) {
@@ -238,21 +311,23 @@ export class NPCManager {
       : staff.bossLines[staff.lineIdx % staff.bossLines.length];
     staff.lineIdx += 1;
 
-    // 若原本背對走道坐著辦公，禮貌起身站到椅旁正面迎接（徹底避免坐在椅上 180° 轉身雙腳穿出椅背！）
+    // 若原本背對走道坐著辦公，禮貌起身站到椅旁固定位置迎接（與玩家保持約 1m 舒適間距，絕不後退滑步！）
     if (staff.seated) {
-      this._standUpStaff(staff, 0.36);
+      this._standUpStaff(staff, 0.48);
       staff.mode = 'walk_break';
-      staff.waitTimer = 4.8;
+      staff.waitTimer = 5.6;
       staff.stepQueue = [];
     }
 
+    staff.moving = false;
+    staff.talkFreezeTimer = 5.8;
     if (visitorPos) {
       const dx = visitorPos.x - staff.x;
       const dz = visitorPos.z - staff.z;
-      const faceAng = Math.atan2(dx, Math.abs(dz) < 0.35 ? 0.58 : dz);
+      const faceAng = Math.hypot(dx, dz) > 0.05 ? Math.atan2(dx, dz) : staff.rotY;
       staff.rotY = faceAng;
       staff.talkRotY = faceAng;
-      staff.talkTimer = 4.8;
+      staff.talkTimer = 5.8;
       staff.avatar.root.position.set(staff.x, 0, staff.z);
       staff.avatar.root.rotation.y = faceAng;
     }
@@ -286,10 +361,18 @@ export class NPCManager {
   interactWithIntern(visitorPos = null) {
     const st = this.internState;
     if (!st) return;
-    st.waitTimer = Math.max(st.waitTimer || 0, 3.2);
+    st.moving = false;
+    st.watering = false;
+    st.washing = false;
+    st.talkFreezeTimer = 5.8;
+    st.waitTimer = Math.max(st.waitTimer || 0, 3.6);
     if (visitorPos) {
-      st.rotY = Math.atan2(visitorPos.x - st.x, visitorPos.z - st.z);
-      this.intern.avatar.root.rotation.y = st.rotY;
+      const dx = visitorPos.x - st.x;
+      const dz = visitorPos.z - st.z;
+      if (Math.hypot(dx, dz) > 0.05) {
+        st.rotY = Math.atan2(dx, dz);
+        this.intern.avatar.root.rotation.y = st.rotY;
+      }
     }
     this.intern.avatar.triggerEmote('wave');
     this._setInternBubble('嗨！需要我幫忙澆花或巡收桌上的咖啡杯嗎？🧑‍🔧✨');
@@ -603,7 +686,8 @@ export class NPCManager {
   }
 
   _applyPersonalSpace(agent, selfUid, dt) {
-    if (agent.seated) return;
+    // 若 NPC 已入座，或正因玩家點擊而停步交談中，嚴格鎖定原地座標，絕不因玩家靠近而出現「倒退走」推擠！
+    if (agent.seated || agent.talkTimer > 0 || agent.talkFreezeTimer > 0) return;
     let pushX = 0;
     let pushZ = 0;
     const peers = this._sepPeers;
@@ -735,6 +819,9 @@ export class NPCManager {
     this.staffNpcs.forEach((staff) => {
       const homeSeat = SEAT_MAP[staff.seatId];
       staff.moving = false;
+      if (staff.talkFreezeTimer > 0) {
+        staff.talkFreezeTimer = Math.max(0, staff.talkFreezeTimer - dt);
+      }
 
       if (staff.mode === 'work') {
         if (humanOccupiedSeats.has(staff.seatId)) {
@@ -767,22 +854,25 @@ export class NPCManager {
         }
         staff.typingPulse += dt;
         // 坐著辦公的靜態 NPC 採 30Hz 隔幀更新骨骼動畫（視覺完全流暢、省一半 CPU 計算！）
-        if (this._frameParity || staff.avatar.emoteTimer > 0 || staff.talkTimer > 0 || !staff.seated) {
-          const isTyping = staff.seated && !(staff.talkTimer > 0) && (Math.sin(staff.typingPulse * 0.7) > -0.25);
+        if (this._frameParity || staff.avatar.emoteTimer > 0 || staff.talkTimer > 0 || staff.talkFreezeTimer > 0 || !staff.seated) {
+          const isTyping = staff.seated && !(staff.talkTimer > 0) && !(staff.talkFreezeTimer > 0) && (Math.sin(staff.typingPulse * 0.7) > -0.25);
           staff.avatar.root.position.set(staff.x, 0, staff.z);
           staff.avatar.root.rotation.y = staff.rotY;
           staff.avatar.updateAnimation(this._frameParity ? dt * 2 : dt, {
             moving: false,
             seated: staff.seated,
             seatY: homeSeat?.seatY ?? 0.46,
+            atTable: homeSeat?.type !== 'sofa',
             typing: isTyping,
           });
         }
         return;
       }
 
-      // 執行走動／會議室討論／沙發休息／跨部門交流佇列
-      if (staff.waitTimer > 0) {
+      // 執行走動／會議室討論／沙發休息／跨部門交流佇列（若被玩家點擊停步交談中則原地暫停動作！）
+      if (staff.talkFreezeTimer > 0) {
+        staff.moving = false;
+      } else if (staff.waitTimer > 0) {
         staff.waitTimer = Math.max(0, staff.waitTimer - dt);
       } else if (staff.stepQueue.length > 0) {
         const step = staff.stepQueue[0];
@@ -851,7 +941,7 @@ export class NPCManager {
         }
       }
       staff.typingPulse += dt;
-      const isMeetingTyping = Boolean(staff.seated && !(staff.talkTimer > 0) && staff.activityTyping && Math.sin(staff.typingPulse * 0.85) > -0.2);
+      const isMeetingTyping = Boolean(staff.seated && !(staff.talkTimer > 0) && !(staff.talkFreezeTimer > 0) && staff.activityTyping && Math.sin(staff.typingPulse * 0.85) > -0.2);
 
       staff.avatar.root.position.set(staff.x, 0, staff.z);
       staff.avatar.root.rotation.y = staff.rotY;
@@ -859,6 +949,7 @@ export class NPCManager {
         moving: staff.moving,
         seated: staff.seated,
         seatY: activeSeatObj?.seatY ?? 0.46,
+        atTable: activeSeatObj?.type !== 'sofa',
         typing: isMeetingTyping,
       });
     });
@@ -1259,7 +1350,7 @@ export class NPCManager {
       this.receptionIdleTimer = 22 + Math.random() * 10;
     }
 
-    this.receptionist.avatar.updateAnimation(dt, { seated: true, seatY: 0.46 });
+    this.receptionist.avatar.updateAnimation(dt, { seated: true, seatY: 0.46, atTable: true });
   }
 
   _updateIntern(dt, presenceList) {
@@ -1270,6 +1361,22 @@ export class NPCManager {
 
     if (someoneOnSofa) st.loungeEmptySeconds = 0;
     else st.loungeEmptySeconds += dt;
+
+    if (st.talkFreezeTimer > 0) {
+      st.talkFreezeTimer = Math.max(0, st.talkFreezeTimer - dt);
+      st.moving = false;
+      this.intern.avatar.root.position.set(st.x, 0, st.z);
+      this.intern.avatar.root.rotation.y = st.rotY;
+      this.intern.avatar.updateAnimation(dt, {
+        moving: false,
+        seated: false,
+        hasCoffee: st.hasCoffee,
+        hasSnack: st.hasSnack,
+        washing: false,
+        watering: false,
+      });
+      return;
+    }
 
     if (st.taskType === 'idle' || st.taskType === 'patrol') {
       if (someoneOnSofa && !this.tableItems.hasInternServedLounge()) {

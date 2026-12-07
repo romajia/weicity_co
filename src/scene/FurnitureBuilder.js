@@ -13,9 +13,10 @@ import { batchStaticMeshes } from './meshBatcher.js';
 
 function createMonitorScreenTexture(index) {
   const canvas = document.createElement('canvas');
-  canvas.width = 384;
-  canvas.height = 240;
+  canvas.width = 512;
+  canvas.height = 320;
   const ctx = canvas.getContext('2d');
+  ctx.scale(512 / 384, 320 / 240);
 
   const mode = index % 3; // 0: 設計畫布, 1: 程式開發 IDE, 2: 數據企劃儀表板
   if (mode === 1) {
@@ -92,6 +93,7 @@ function createMonitorScreenTexture(index) {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -293,6 +295,7 @@ function createGlowDiscTexture() {
   ctx.fillRect(0, 0, 64, 64);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -624,14 +627,14 @@ export class FurnitureBuilder {
         interactLabel: `${seat.jobTitle}桌面（手持咖啡點擊可放桌上空位 ☕）`,
       });
 
-      // 溫潤麂皮桌墊（向桌緣延伸涵蓋鍵盤與滑鼠）
+      // 溫潤麂皮桌墊（向桌緣延伸涵蓋鍵盤與滑鼠，預留乾淨高度層次零閃爍）
       const matMesh = new THREE.Mesh(matGeo, matLeather);
-      matMesh.position.set(0.02 * dir, 0.779, dir * 0.16);
+      matMesh.position.set(0.02 * dir, 0.781, dir * 0.16);
       station.add(matMesh);
 
       // 飲品區精緻原木杯墊（精準對應 drinkSpot 鍵盤外空位）
       const coaster = new THREE.Mesh(coasterGeo, coasterMat);
-      coaster.position.set(0.72 * dir, 0.78, dir * 0.18);
+      coaster.position.set(0.72 * dir, 0.782, dir * 0.18);
       station.add(coaster);
 
       // 極窄炭灰鋁框高解析寬螢幕
@@ -654,19 +657,19 @@ export class FurnitureBuilder {
         emissive: new THREE.Color(0xFFF3DE),
         emissiveIntensity: 0.20,
         polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -3,
       });
       this.screenMaterials.push(screenMat);
 
       const screen = new THREE.Mesh(mScreenGeo, screenMat);
-      screen.position.set(0, 1.05, -dir * 0.131);
+      screen.position.set(0, 1.05, -dir * 0.128);
       if (dir === -1) screen.rotation.y = Math.PI;
       station.add(screen);
 
       // ===== 真實 75% 雙色機械鍵盤（精準落於 dir * 0.20，與入座打字雙手 100% 接觸！） =====
       const kbGroup = new THREE.Group();
-      kbGroup.position.set(-0.02 * dir, 0.788, dir * 0.20);
+      kbGroup.position.set(-0.02 * dir, 0.791, dir * 0.20);
       if (dir === -1) kbGroup.rotation.y = Math.PI;
 
       const kbBody = new THREE.Mesh(kbGeo, kbBodyMat);
@@ -674,14 +677,14 @@ export class FurnitureBuilder {
       kbGroup.add(kbBody);
 
       const kbTop = new THREE.Mesh(kbTopGeo, kbTopMat);
-      kbTop.position.set(0, 0.0115, 0);
+      kbTop.position.set(0, 0.0125, 0);
       kbTop.rotation.x = -Math.PI / 2 + 0.055;
       kbGroup.add(kbTop);
       station.add(kbGroup);
 
       // 圓潤人體工學無線滑鼠＋滾輪細節
       const mouseGroup = new THREE.Group();
-      mouseGroup.position.set(0.28 * dir, 0.789, dir * 0.20);
+      mouseGroup.position.set(0.28 * dir, 0.792, dir * 0.20);
       if (dir === -1) mouseGroup.rotation.y = Math.PI;
       const mouseBody = new THREE.Mesh(mouseGeo, mouseMat);
       mouseBody.rotation.x = Math.PI / 2;
@@ -733,12 +736,12 @@ export class FurnitureBuilder {
       signGroup.add(signFrame);
 
       const frontFace = new THREE.Mesh(signFaceGeo, boardMat);
-      frontFace.position.set(0, 0, 0.018);
+      frontFace.position.set(0, 0, 0.020);
       signGroup.add(frontFace);
 
       const backFace = new THREE.Mesh(signFaceGeo, boardMat);
       backFace.rotation.y = Math.PI;
-      backFace.position.set(0, 0, -0.018);
+      backFace.position.set(0, 0, -0.020);
       signGroup.add(backFace);
       station.add(signGroup);
 
@@ -762,13 +765,15 @@ export class FurnitureBuilder {
       pen3.rotation.set(0.08, 0, -0.06);
       station.add(pen3);
 
-      // 桌面精裝文創筆記本
+      // 桌面精裝文創筆記本（上下書封與內頁分層，消除共面閃爍）
       const notebook = new THREE.Group();
-      notebook.position.set(-0.56 * dir, 0.784, dir * 0.16);
+      notebook.position.set(-0.56 * dir, 0.786, dir * 0.16);
       notebook.rotation.y = dir * 0.18;
-      notebook.add(new THREE.Mesh(noteCoverGeo, noteCoverMats[idx % noteCoverMats.length]));
+      const nbCover = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.010, 0.22), noteCoverMats[idx % noteCoverMats.length]);
+      nbCover.position.y = -0.004;
+      notebook.add(nbCover);
       const pages = new THREE.Mesh(notePageGeo, notePageMat);
-      pages.position.set(0.004, 0.003, 0);
+      pages.position.set(0.004, 0.005, 0);
       notebook.add(pages);
       station.add(notebook);
 
@@ -945,7 +950,7 @@ export class FurnitureBuilder {
 
     const pool = new THREE.Mesh(this._lampGeos.pool, this._sharedLampPoolMat);
     pool.rotation.x = -Math.PI / 2;
-    pool.position.set(0, 0.012, 0);
+    pool.position.set(0, 0.018, 0);
     pool.userData.skipBatch = true;
     g.add(pool);
 
@@ -1012,10 +1017,14 @@ export class FurnitureBuilder {
         transparent: true,
         opacity: 0.22,
         side: THREE.DoubleSide,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -3,
       });
       const ring = new THREE.Mesh(geos.ring, ringMat);
       ring.rotation.x = -Math.PI / 2;
-      ring.position.y = 0.015;
+      ring.position.y = 0.025;
       ring.userData.skipBatch = true;
       group.add(ring);
       this.seatRings.set(seat.id, ringMat);
@@ -1100,6 +1109,7 @@ export class FurnitureBuilder {
     this.whiteboardCanvas.height = 512;
     this.whiteboardTex = new THREE.CanvasTexture(this.whiteboardCanvas);
     this.whiteboardTex.colorSpace = THREE.SRGBColorSpace;
+    this.whiteboardTex.anisotropy = 4;
 
     const wbGroup = new THREE.Group();
     const frameMat = new THREE.MeshStandardMaterial({ color: 0xB8926E, roughness: 0.6 });
@@ -1112,12 +1122,15 @@ export class FurnitureBuilder {
       emissive: new THREE.Color(0xFFFDF8),
       emissiveIntensity: 0.14,
       roughness: 0.32,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -3,
     });
     this.screenMaterials.push(boardMat);
 
     const surface = new THREE.Mesh(new THREE.PlaneGeometry(4.24, 2.04), boardMat);
     surface.rotation.y = -Math.PI / 2;
-    surface.position.set(-0.056, 0, 0);
+    surface.position.set(-0.060, 0, 0);
     wbGroup.add(surface);
 
     const tray = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 2.6), frameMat);
@@ -1248,14 +1261,19 @@ export class FurnitureBuilder {
 
     // ===== 3. 無線鋁框真實鍵帽低軸鍵盤與人體工學滑鼠 =====
     if (!this._darkKbTopMat) {
-      this._darkKbTopMat = new THREE.MeshLambertMaterial({ map: createKeyboardTopTexture(true) });
+      this._darkKbTopMat = new THREE.MeshLambertMaterial({
+        map: createKeyboardTopTexture(true),
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -3,
+      });
     }
     const kb = new THREE.Mesh(new THREE.BoxGeometry(0.39, 0.016, 0.138), brushedSilverMat);
     kb.position.set(0.02, 0.016, 0.14);
     kb.rotation.x = 0.05;
     g.add(kb);
     const kbKeys = new THREE.Mesh(new THREE.PlaneGeometry(0.372, 0.122), this._darkKbTopMat);
-    kbKeys.position.set(0.02, 0.0255, 0.14);
+    kbKeys.position.set(0.02, 0.027, 0.14);
     kbKeys.rotation.x = -Math.PI / 2 + 0.05;
     g.add(kbKeys);
 
@@ -1277,7 +1295,12 @@ export class FurnitureBuilder {
   _createDecorativeLaptop() {
     if (!this._laptopCache) {
       if (!this._darkKbTopMat) {
-        this._darkKbTopMat = new THREE.MeshLambertMaterial({ map: createKeyboardTopTexture(true) });
+        this._darkKbTopMat = new THREE.MeshLambertMaterial({
+          map: createKeyboardTopTexture(true),
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -3,
+        });
       }
       const scrTex = createMonitorScreenTexture(2);
       const scrMat = new THREE.MeshLambertMaterial({
@@ -1285,11 +1308,20 @@ export class FurnitureBuilder {
         emissiveMap: scrTex,
         emissive: new THREE.Color(0xFFF3D8),
         emissiveIntensity: 0.22,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -3,
+      });
+      const tpMat = new THREE.MeshLambertMaterial({
+        color: 0xD8CEC0,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -3,
       });
       this.screenMaterials.push(scrMat);
       this._laptopCache = {
         bodyMat: this._getLambert(0xEAE2D6),
-        trackpadMat: this._getLambert(0xD8CEC0),
+        trackpadMat: tpMat,
         kbMat: this._darkKbTopMat,
         scrMat,
         baseGeo: new THREE.BoxGeometry(0.36, 0.016, 0.245),
@@ -1307,12 +1339,12 @@ export class FurnitureBuilder {
 
     const kb = new THREE.Mesh(lc.kbGeo, lc.kbMat);
     kb.rotation.x = -Math.PI / 2;
-    kb.position.set(0, 0.017, -0.032);
+    kb.position.set(0, 0.0195, -0.032);
     g.add(kb);
 
     const tp = new THREE.Mesh(lc.tpGeo, lc.trackpadMat);
     tp.rotation.x = -Math.PI / 2;
-    tp.position.set(0, 0.017, 0.072);
+    tp.position.set(0, 0.0195, 0.072);
     g.add(tp);
 
     const lid = new THREE.Mesh(lc.lidGeo, lc.bodyMat);
@@ -1321,7 +1353,7 @@ export class FurnitureBuilder {
     g.add(lid);
 
     const scr = new THREE.Mesh(lc.scrGeo, lc.scrMat);
-    scr.position.set(0, 0.122, -0.109);
+    scr.position.set(0, 0.124, -0.106);
     scr.rotation.x = -0.22;
     g.add(scr);
     return g;
@@ -1764,17 +1796,20 @@ export class FurnitureBuilder {
         interactLabel: `坐上 ${seatMeta?.label || '毛布沙發'}（工讀生將為您奉茶 ☕）`,
       });
 
-      // 沙發前緣溫潤入座提示光圈（與辦公椅一致顯示空位／使用中狀態）
+      // 沙發前緣溫潤入座提示光圈（與辦公椅一致顯示空位／使用中狀態，啟用 polygonOffset 杜絕與地毯閃爍）
       const sofaRingMat = new THREE.MeshBasicMaterial({
         color: 0x8FAF9B,
         transparent: true,
         opacity: 0.22,
         side: THREE.DoubleSide,
         depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -3,
       });
-      const sofaRing = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.30, 14), sofaRingMat);
+      const sofaRing = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.30, 16), sofaRingMat);
       sofaRing.rotation.x = -Math.PI / 2;
-      sofaRing.position.set(localX, 0.022, 0.56);
+      sofaRing.position.set(localX, 0.025, 0.56);
       sofaRing.userData.skipBatch = true;
       group.add(sofaRing);
       this.seatRings.set(seatId, sofaRingMat);
@@ -1873,18 +1908,26 @@ export class FurnitureBuilder {
 
     const signTex = new THREE.CanvasTexture(c);
     signTex.colorSpace = THREE.SRGBColorSpace;
+    signTex.anisotropy = 4;
     const signMat = new THREE.MeshStandardMaterial({
       map: signTex,
       emissiveMap: signTex,
       emissive: new THREE.Color(0xFFF6E2),
       emissiveIntensity: 0.2,
       roughness: 0.35,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -3,
     });
     this.screenMaterials.push(signMat);
 
-    const signMesh = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.48, 0.05), signMat);
-    signMesh.position.set(0, 0.56, 0.44);
-    group.add(signMesh);
+    const signFrame = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.52, 0.046), woodMat);
+    signFrame.position.set(0, 0.56, 0.44);
+    group.add(signFrame);
+
+    const signFace = new THREE.Mesh(new THREE.PlaneGeometry(1.68, 0.46), signMat);
+    signFace.position.set(0, 0.56, 0.468);
+    group.add(signFace);
 
     const laptop = this._createDecorativeLaptop();
     laptop.position.set(-0.35, 0.81, -0.05);
@@ -1899,7 +1942,14 @@ export class FurnitureBuilder {
     // ===== 服務台精緻「雙環活頁立體桌曆（月曆）」取代原本的綠色方塊！ =====
     const calGroup = new THREE.Group();
     const calTex = createDeskCalendarTexture();
-    const calFaceMat = new THREE.MeshStandardMaterial({ map: calTex, roughness: 0.4 });
+    calTex.anisotropy = 4;
+    const calFaceMat = new THREE.MeshStandardMaterial({
+      map: calTex,
+      roughness: 0.4,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -3,
+    });
     const calStandMat = new THREE.MeshStandardMaterial({ color: 0xD2AF89, roughness: 0.6 });
     const ringMetalMat = new THREE.MeshStandardMaterial({ color: 0xC4C0B9, roughness: 0.3, metalness: 0.7 });
 
@@ -1920,7 +1970,7 @@ export class FurnitureBuilder {
     calGroup.add(calPage);
 
     const calFront = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.25), calFaceMat);
-    calFront.position.set(0, 0.136, 0.048);
+    calFront.position.set(0, 0.137, 0.052);
     calFront.rotation.x = -0.22;
     calGroup.add(calFront);
 
@@ -1986,10 +2036,17 @@ export class FurnitureBuilder {
     // 掃描玻璃面
     const scanBed = new THREE.Mesh(
       new THREE.PlaneGeometry(0.64, 0.78),
-      new THREE.MeshStandardMaterial({ color: 0x22303C, roughness: 0.15, metalness: 0.3 })
+      new THREE.MeshStandardMaterial({
+        color: 0x22303C,
+        roughness: 0.15,
+        metalness: 0.3,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -2,
+      })
     );
     scanBed.rotation.x = -Math.PI / 2;
-    scanBed.position.set(0.02, 0.913, 0);
+    scanBed.position.set(0.02, 0.916, 0);
     printer.add(scanBed);
 
     // 蓋子稍微抬起留光縫，讓翠綠色雷射掃描光束清晰耀眼！
@@ -2118,9 +2175,18 @@ export class FurnitureBuilder {
       rim.position.y = 0.545;
       g.add(rim);
 
-      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.18, 12), innerMat);
+      const hole = new THREE.Mesh(
+        new THREE.CircleGeometry(0.18, 16),
+        new THREE.MeshStandardMaterial({
+          color: 0x524841,
+          roughness: 0.85,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -2,
+        })
+      );
       hole.rotation.x = -Math.PI / 2;
-      hole.position.y = 0.542;
+      hole.position.y = 0.544;
       g.add(hole);
 
       const badge = new THREE.Mesh(
@@ -2148,6 +2214,7 @@ export class FurnitureBuilder {
     this.bulletinCanvas.height = 512;
     this.bulletinTex = new THREE.CanvasTexture(this.bulletinCanvas);
     this.bulletinTex.colorSpace = THREE.SRGBColorSpace;
+    this.bulletinTex.anisotropy = 4;
 
     const boardGroup = new THREE.Group();
     const frameMat = new THREE.MeshStandardMaterial({ color: 0xB58F6B, roughness: 0.6 });
@@ -2160,12 +2227,15 @@ export class FurnitureBuilder {
       emissive: new THREE.Color(0xFFFDF8),
       emissiveIntensity: 0.14,
       roughness: 0.35,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -3,
     });
     this.screenMaterials.push(boardMat);
 
     const face = new THREE.Mesh(new THREE.PlaneGeometry(4.48, 2.1), boardMat);
     face.rotation.y = Math.PI / 2;
-    face.position.set(0.056, 0, 0);
+    face.position.set(0.060, 0, 0);
     boardGroup.add(face);
 
     boardGroup.position.set(
