@@ -5,16 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="查看 AI 訂閱的剩餘額度與重置時間">
   <title>AI 額度總覽</title>
-  <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./app.mjs"></script>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.mjs"></script>
 </head>
 <body>
   <header class="top">
     <div class="top-inner">
       <div class="brand"><span class="brand-icon" aria-hidden="true">◴</span> 額度總覽</div>
       <div class="controls">
-        <button id="import-quotas" class="secondary" type="button">匯入額度檔</button>
-        <input id="quota-file" type="file" accept=".json,application/json" hidden>
+        <button id="export-quotas" class="secondary" type="button">匯出額度</button>
         <button id="notifications" class="secondary" type="button">啟用桌面通知</button>
         <button id="sync" class="primary" type="button">重新整理 Codex</button>
       </div>
@@ -29,7 +28,6 @@
       <span class="timezone">Asia/Taipei · 台北時間</span>
     </div>
     <section id="alerts" class="alerts" aria-label="狀態與提醒" aria-live="polite"></section>
-    <p id="transfer-status" class="form-status" role="status"></p>
     <div class="dashboard">
       <section class="provider">
         <header class="provider-header"><span class="provider-logo google" aria-hidden="true">G</span><div><h2>Google AI Pro</h2><p>Gemini App 和 Antigravity</p></div></header>
@@ -51,7 +49,7 @@
     </div>
     <section class="history" aria-labelledby="history-title">
       <h2 id="history-title">提前重置紀錄</h2>
-      <p id="reset-description">Codex 更新後立即推送新紀錄。Google 會在匯入新讀值時比對。實際重置原因以官方說明為準。</p>
+      <p>Codex 更新後立即推送新紀錄。Google 會在匯入新讀值時比對。實際重置原因以官方說明為準。</p>
       <ol id="events"></ol>
     </section>
     <section class="history" aria-labelledby="rules-title">
@@ -66,11 +64,9 @@
       <label for="captured">截圖或讀取時間</label>
       <input id="captured" type="datetime-local" required>
       <div class="import-fields" id="image-fields">
-        <div id="file-fields">
-          <label for="capture">選擇用量截圖，也可在此貼上剪貼簿圖片</label>
-          <input id="capture" type="file" accept="image/png,image/jpeg,image/bmp,image/webp">
-        </div>
-        <label for="source-text">貼上用量畫面的文字</label>
+        <label for="capture">選擇用量截圖，也可在此貼上剪貼簿圖片</label>
+        <input id="capture" type="file" accept="image/png,image/jpeg,image/bmp,image/webp">
+        <label for="source-text">或貼上用量畫面的文字</label>
         <textarea id="source-text" rows="3" placeholder="例：5 小時用量上限&#10;4 小時 45 分鐘後重設　剩餘 98%"></textarea>
         <button id="parse" class="secondary" type="button">辨識並填入</button>
       </div>
