@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="查看 AI 訂閱的剩餘額度與重置時間">
+  <title>AI 額度總覽</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand"><span class="brand-icon" aria-hidden="true">◴</span> 額度總覽</div>
+      <div class="controls">
+        <button id="import-quotas" class="secondary" type="button">匯入額度檔</button>
+        <input id="quota-file" type="file" accept=".json,application/json" hidden>
+        <button id="notifications" class="secondary" type="button">啟用桌面通知</button>
+        <button id="sync" class="primary" type="button">重新整理 Codex</button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <div class="intro">
+      <div>
+        <h1>AI 用量總覽</h1>
+        <p>查看剩餘額度、重置倒數和提前重置紀錄。</p>
+      </div>
+      <span class="timezone">Asia/Taipei · 台北時間</span>
+    </div>
+    <section id="alerts" class="alerts" aria-label="狀態與提醒" aria-live="polite"></section>
+    <p id="transfer-status" class="form-status" role="status"></p>
+    <div class="dashboard">
+      <section class="provider">
+        <header class="provider-header"><span class="provider-logo google" aria-hidden="true">G</span><div><h2>Google AI Pro</h2><p>Gemini App 和 Antigravity</p></div></header>
+        <div class="account-controls">
+          <label for="account">Google 帳號</label>
+          <div class="account-actions">
+            <select id="account"></select>
+            <button class="secondary" id="add-account" type="button">新增帳號</button>
+          </div>
+        </div>
+        <div id="google-cards" class="cards"></div>
+        <p class="scope">同一家庭共用 Antigravity 基本額度。Gemini App 按帳號記錄，家庭額度規則待確認。 <a href="https://support.google.com/googleone/answer/9004015?hl=zh-Hant" target="_blank" rel="noopener">家庭共享說明</a></p>
+      </section>
+      <section class="provider">
+        <header class="provider-header"><span class="provider-logo openai" aria-hidden="true">O</span><div><h2>ChatGPT Plus</h2><p>ChatGPT、Codex 和排程任務</p></div></header>
+        <div id="openai-cards" class="cards"></div>
+        <p class="scope">依你的用量頁，Codex 和「工作」等功能共用額度。日常「對話」模式不扣這一池。 <a href="https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-usage-limits" target="_blank" rel="noopener">OpenAI 用量說明</a></p>
+      </section>
+    </div>
+    <section class="history" aria-labelledby="history-title">
+      <h2 id="history-title">提前重置紀錄</h2>
+      <p id="reset-description">Codex 更新後立即推送新紀錄。Google 會在匯入新讀值時比對。實際重置原因以官方說明為準。</p>
+      <ol id="events"></ol>
+    </section>
+    <section class="history" aria-labelledby="rules-title">
+      <h2 id="rules-title">官方規則更新</h2>
+      <p id="rules-status">等待官方來源查核。</p>
+      <ol id="rules-events"></ol>
+    </section>
+  </main>
+  <dialog id="import-dialog">
+    <form id="import-form">
+      <div class="dialog-heading"><h2 id="import-title">更新額度</h2><button class="close secondary" type="button" data-close="import-dialog" aria-label="關閉">×</button></div>
+      <label for="captured">截圖或讀取時間</label>
+      <input id="captured" type="datetime-local" required>
+      <div class="import-fields" id="image-fields">
+        <div id="file-fields">
+          <label for="capture">選擇用量截圖，也可在此貼上剪貼簿圖片</label>
+          <input id="capture" type="file" accept="image/png,image/jpeg,image/bmp,image/webp">
+        </div>
+        <label for="source-text">貼上用量畫面的文字</label>
+        <textarea id="source-text" rows="3" placeholder="例：5 小時用量上限&#10;4 小時 45 分鐘後重設　剩餘 98%"></textarea>
+        <button id="parse" class="secondary" type="button">辨識並填入</button>
+      </div>
+      <div id="reading-inputs"></div>
+      <p class="form-status" id="import-status" role="status"></p>
+      <div class="dialog-actions"><button class="secondary" type="button" data-close="import-dialog">取消</button><button class="primary" type="submit">儲存讀值</button></div>
+    </form>
+  </dialog>
+  <dialog id="account-dialog">
+    <form id="account-form">
+      <div class="dialog-heading"><h2>新增 Google 帳號</h2><button class="close secondary" type="button" data-close="account-dialog" aria-label="關閉">×</button></div>
+      <label for="alias">帳號暱稱</label>
+      <input id="alias" placeholder="例如：家庭成員 2" maxlength="40" required>
+      <label for="membership">Google AI Pro 方案</label>
+      <select id="membership"><option value="family">與主帳號共用同一家庭方案</option><option value="individual">這個帳號有獨立付費方案</option></select>
+      <div class="dialog-actions"><button class="secondary" type="button" data-close="account-dialog">取消</button><button class="primary" type="submit">新增帳號</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
